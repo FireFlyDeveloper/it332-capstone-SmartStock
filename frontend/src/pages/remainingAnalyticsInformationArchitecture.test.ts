@@ -4,15 +4,30 @@ import forecastEvidence from '../components/DemandForecastEvidence.tsx?raw';
 import forecastUtils from '../components/forecastEvidenceUtils.ts?raw';
 
 describe('remaining analytics information architecture', () => {
-  it('removes repeated totals and metric-by-metric prose when the visual already carries the analysis', () => {
-    expect(analytics).not.toContain('Order Records');
-    expect(analytics).not.toContain('title={formatCurrency(totalInventoryValue)}');
-    expect(analytics).not.toContain('monthlyMovementChartRows.reduce');
-    expect(analytics).not.toContain('<InsightBreakdown');
+  it('keeps the manuscript-aligned analytics and removes unrelated inventory/order panels', () => {
+    expect(analytics).toContain('Monthly Gross Sales');
     expect(analytics).toContain('Monthly Order Transactions');
-    expect(analytics).toContain('Stock at Listed Prices by Category');
-    expect(analytics).toContain('Monthly Stock Inflow &amp; Outflow');
-    expect(analytics).toContain('Average gross order value in this range');
+    expect(analytics).toContain('Annual Purchased materials');
+    expect(analytics).toContain('Movement by Product');
+    expect(analytics).toContain('Sales Estimate for Next Month');
+    expect(analytics).toContain('SmartStock Insights');
+
+    for (const outOfScope of [
+      'Monthly Gross Order Value',
+      'Actual Selling Price vs',
+      'Stock Status',
+      'Stock at Listed Prices by Category',
+      'Most Ordered Products',
+      'Fewest Ordered Products',
+      'Monthly Stock Inflow',
+      'Inventory and Order Snapshot',
+      'Stock Alerts',
+      'Suggested restock',
+      'Days of supply',
+    ]) {
+      expect(analytics).not.toContain(outOfScope);
+    }
+    expect(analytics).not.toContain('<InsightBreakdown');
     expect(analytics).not.toContain('/* Key Metrics */');
   });
 
