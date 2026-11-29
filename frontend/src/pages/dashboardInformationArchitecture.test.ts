@@ -10,7 +10,7 @@ describe('dashboard and analytics information architecture', () => {
     expect(dashboard).toContain('to="/analytics"');
     expect(dashboard).toContain('Open Analytics');
     expect(analytics).toContain('Monthly Gross Sales');
-    expect(analytics).toContain('Monthly Gross Order Value');
+    expect(analytics).not.toContain('Monthly Gross Order Value');
     expect(analytics).toMatch(/<AreaChart/);
   });
 
