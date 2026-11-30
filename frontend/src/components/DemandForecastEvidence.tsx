@@ -81,7 +81,7 @@ export default function DemandForecastEvidence({ products }: Props) {
             : backtest && chartData.length > 0 ? <>
               <p className="mb-2 text-xs font-semibold text-slate-600">Monthly quantity · {selectedProduct.unit}</p>
               <div className="h-64 min-w-0" role="img" aria-label={`Monthly forecast compared with actual sales for ${selectedProduct.name}`}>
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer className="min-w-0 overflow-hidden" width="100%" height="100%">
                   <ComposedChart data={chartData} margin={{ top: 8, right: 12, left: 4, bottom: 4 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                     <XAxis dataKey="month" tick={{ fontSize: 11 }} />
@@ -104,19 +104,21 @@ export default function DemandForecastEvidence({ products }: Props) {
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>
-              <table className="sr-only">
-                <caption>Forecast and actual monthly quantities for {selectedProduct.name}, in {selectedProduct.unit}</caption>
-                <thead><tr><th>Month</th><th>Forecast</th><th>Actual sales</th><th>Absolute error</th><th>Positive history months</th><th>History window months</th><th>Eligibility</th></tr></thead>
-                <tbody>{chartData.map((point) => <tr key={point.month}>
-                  <th scope="row">{point.month}{point.isFutureEstimate ? ' (next-month estimate)' : ''}</th>
-                  <td>{point.forecastQuantity === null ? 'Unavailable' : quantity(point.forecastQuantity, selectedProduct.unit)}</td>
-                  <td>{point.actualQuantity === null ? 'Not available yet' : quantity(point.actualQuantity, selectedProduct.unit)}</td>
-                  <td>{point.absoluteError === null ? '—' : quantity(point.absoluteError, selectedProduct.unit)}</td>
-                  <td>{point.positiveHistoryMonths}</td>
-                  <td>{point.historyMonths}</td>
-                  <td>{point.positiveHistoryMonths >= point.minimumPositiveMonths ? 'Eligible' : 'Insufficient history'}</td>
-                </tr>)}</tbody>
-              </table>
+              <div className="sr-only">
+                <table>
+                  <caption>Forecast and actual monthly quantities for {selectedProduct.name}, in {selectedProduct.unit}</caption>
+                  <thead><tr><th>Month</th><th>Forecast</th><th>Actual sales</th><th>Absolute error</th><th>Positive history months</th><th>History window months</th><th>Eligibility</th></tr></thead>
+                  <tbody>{chartData.map((point) => <tr key={point.month}>
+                    <th scope="row">{point.month}{point.isFutureEstimate ? ' (next-month estimate)' : ''}</th>
+                    <td>{point.forecastQuantity === null ? 'Unavailable' : quantity(point.forecastQuantity, selectedProduct.unit)}</td>
+                    <td>{point.actualQuantity === null ? 'Not available yet' : quantity(point.actualQuantity, selectedProduct.unit)}</td>
+                    <td>{point.absoluteError === null ? '—' : quantity(point.absoluteError, selectedProduct.unit)}</td>
+                    <td>{point.positiveHistoryMonths}</td>
+                    <td>{point.historyMonths}</td>
+                    <td>{point.positiveHistoryMonths >= point.minimumPositiveMonths ? 'Eligible' : 'Insufficient history'}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div>
               <p className="mt-3 text-xs text-slate-600">
                 Historical fit only—not a guarantee. Mean absolute error: <strong>{backtest.summary.meanAbsoluteError === null ? 'not available' : quantity(backtest.summary.meanAbsoluteError, selectedProduct.unit)}</strong> across {backtest.summary.evaluatedMonths} evaluated month{backtest.summary.evaluatedMonths === 1 ? '' : 's'}.
               </p>

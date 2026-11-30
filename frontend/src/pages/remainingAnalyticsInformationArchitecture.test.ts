@@ -39,4 +39,8 @@ describe('remaining analytics information architecture', () => {
     expect(forecastEvidence).toContain('Absolute error:');
     expect(forecastEvidence).toContain('className="sr-only"');
   });
+
+  it('constrains both Analytics chart containers against narrow-viewport overflow', () => {
+    expect(analytics.match(/<ResponsiveContainer className="min-w-0 overflow-hidden"/g)).toHaveLength(2);
+  });
 });

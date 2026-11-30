@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import DemandForecastEvidence from './DemandForecastEvidence'
+import demandForecastEvidenceSource from './DemandForecastEvidence.tsx?raw'
 import { buildForecastChartData, forecastTargetMonth } from './forecastEvidenceUtils'
 import type { DemandForecastBacktestPeriod, DemandForecastProduct } from '../api'
 
@@ -42,5 +43,11 @@ describe('DemandForecastEvidence', () => {
     expect(html).not.toContain('Next-month estimate</p>')
     expect(html).not.toContain('Suggested restock</p>')
     expect(html).toContain('preceding 12 complete UTC months')
+  })
+
+  it('clips the wide accessible table and chart inside their responsive wrappers', () => {
+    expect(demandForecastEvidenceSource).toMatch(/<div className="sr-only">\s*<table>/)
+    expect(demandForecastEvidenceSource).not.toContain('<table className="sr-only">')
+    expect(demandForecastEvidenceSource).toContain('<ResponsiveContainer className="min-w-0 overflow-hidden"')
   })
 })

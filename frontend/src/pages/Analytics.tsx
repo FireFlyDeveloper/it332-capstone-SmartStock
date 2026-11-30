@@ -614,7 +614,7 @@ export const Analytics: React.FC = () => {
               </div>
               <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 shadow-2xs"><TrendingUp className="w-4 h-4" /></div>
             </div>
-            <ResponsiveContainer width="100%" height={260}>
+            <ResponsiveContainer className="min-w-0 overflow-hidden" width="100%" height={260}>
               <AreaChart data={chartSalesData}>
                 <defs><linearGradient id="grossSalesGradient" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#10b981" stopOpacity={0.28}/><stop offset="95%" stopColor="#10b981" stopOpacity={0}/></linearGradient></defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
@@ -635,7 +635,7 @@ export const Analytics: React.FC = () => {
               </div>
               <div className="w-9 h-9 rounded-xl bg-indigo-50 text-[#4f46e5] flex items-center justify-center shrink-0 shadow-2xs"><Package className="w-4 h-4" /></div>
             </div>
-            <ResponsiveContainer width="100%" height={260}>
+            <ResponsiveContainer className="min-w-0 overflow-hidden" width="100%" height={260}>
               <BarChart data={chartSalesData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
                 <XAxis dataKey="month" tickFormatter={(month) => formatCalendarMonth(String(month))} stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={{ stroke: '#f1f5f9' }} />
