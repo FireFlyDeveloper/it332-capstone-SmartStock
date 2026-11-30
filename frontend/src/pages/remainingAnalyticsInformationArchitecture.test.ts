@@ -47,7 +47,11 @@ describe('remaining analytics information architecture', () => {
     ]) {
       expect(analytics).not.toContain(outOfScope);
     }
-    expect(analytics).not.toContain('<InsightBreakdown');
+    expect(analytics).toContain('<InsightBreakdown interpretations={aiInsight.interpretations} />');
+    expect(analytics).toContain('aria-label={`View forecast graph for ${item.name}`}');
+    expect(analytics).toContain('onScroll={handleForecastScroll}');
+    expect(analytics).toContain("typeof IntersectionObserver === 'undefined'");
+    expect(analytics).not.toContain('Load more estimates');
     expect(analytics).not.toContain('/* Key Metrics */');
   });
 
