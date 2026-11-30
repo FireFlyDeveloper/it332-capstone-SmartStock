@@ -600,7 +600,7 @@ export const Reports: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/daily-sales')}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-indigo-50 text-[#26745b] hover:bg-indigo-100/80 border border-indigo-100 text-xs font-bold transition-all shadow-2xs self-start sm:self-auto"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-indigo-50 text-[#4f46e5] hover:bg-indigo-100/80 border border-indigo-100 text-xs font-bold transition-all shadow-2xs self-start sm:self-auto"
           >
             <Banknote className="w-4 h-4" />
             <span>Daily Sales</span>
@@ -645,7 +645,7 @@ export const Reports: React.FC = () => {
                   type="date"
                   value={fromDate}
                   onChange={(e) => handleFromDateChange(e.target.value)}
-                  className="rounded-xl border border-slate-200/80 bg-slate-50/50 px-3 py-1.5 text-xs font-semibold text-slate-700 focus:bg-white focus:border-[#26745b] focus:outline-none transition-all shadow-2xs"
+                  className="rounded-xl border border-slate-200/80 bg-slate-50/50 px-3 py-1.5 text-xs font-semibold text-slate-700 focus:bg-white focus:border-[#4f46e5] focus:outline-none transition-all shadow-2xs"
                 />
               </div>
 
@@ -658,7 +658,7 @@ export const Reports: React.FC = () => {
                   type="date"
                   value={toDate}
                   onChange={(e) => handleToDateChange(e.target.value)}
-                  className="rounded-xl border border-slate-200/80 bg-slate-50/50 px-3 py-1.5 text-xs font-semibold text-slate-700 focus:bg-white focus:border-[#26745b] focus:outline-none transition-all shadow-2xs"
+                  className="rounded-xl border border-slate-200/80 bg-slate-50/50 px-3 py-1.5 text-xs font-semibold text-slate-700 focus:bg-white focus:border-[#4f46e5] focus:outline-none transition-all shadow-2xs"
                 />
               </div>
 
@@ -691,7 +691,7 @@ export const Reports: React.FC = () => {
                 <select
                   value={exportType}
                   onChange={(e) => setExportType(e.target.value as ExportType)}
-                  className="rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-xs font-bold text-slate-700 focus:border-[#26745b] focus:outline-none shadow-2xs"
+                  className="rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-xs font-bold text-slate-700 focus:border-[#4f46e5] focus:outline-none shadow-2xs"
                   title="Choose report type to export"
                 >
                   <option value="sales">Sales Report</option>
@@ -772,9 +772,9 @@ export const Reports: React.FC = () => {
             badge={`${completedOrders} completed`}
             icon={ShoppingCart}
             iconBoxBg="bg-indigo-50"
-            iconColor="text-[#26745b]"
+            iconColor="text-[#4f46e5]"
             badgeBg="bg-indigo-50"
-            badgeColor="text-[#26745b]"
+            badgeColor="text-[#4f46e5]"
             badgeBorder="border-indigo-100/60"
             badgeIcon={Package}
           />
