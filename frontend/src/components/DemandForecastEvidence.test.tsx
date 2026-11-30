@@ -39,6 +39,8 @@ describe('DemandForecastEvidence', () => {
 
     expect(html).toContain('role="dialog"')
     expect(html).toContain('aria-modal="true"')
+    expect(html).toContain('border-indigo-100 bg-indigo-50 p-4')
+    expect(html).not.toContain('bg-indigo-50/40')
     expect(html).toContain('Forecast vs actual sales')
     expect(html).toContain('Clear Glass Panel')
     expect(html).toContain('Close forecast graph')

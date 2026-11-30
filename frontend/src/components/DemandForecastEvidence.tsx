@@ -59,7 +59,7 @@ export default function DemandForecastEvidence({ product, onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="forecast-evidence-heading"
-        className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4 shadow-2xl sm:p-6"
+        className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl border border-indigo-100 bg-indigo-50 p-4 shadow-2xl sm:p-6"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
