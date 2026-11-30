@@ -6,7 +6,7 @@
  * - Top logo 40x40px rounded-xl box + brand title
  * - Grouped navigation under uppercase labels (GESTION, FINANCES)
  * - Navigation items: 13px font, text-slate-400, right-aligned chevron
- * - Active state: Background #26745b, white text, shadow-[0_10px_15px_-3px_rgba(79,70,229,0.4)]
+ * - Active state: Background #4f46e5, white text, shadow-[0_10px_15px_-3px_rgba(79,70,229,0.4)]
  * - Header: 80px height, #ffffff, border-bottom 1px solid #f1f5f9; no global search input
  * - Right icon group: notifications with red dot
  * - Profile component: Avatar + Name + Role
@@ -144,7 +144,7 @@ export function Layout({ children }: LayoutProps) {
           <div className="h-[80px] px-6 flex items-center justify-between border-b border-[#1e293b]">
             <NavLink to="/" className="flex items-center gap-3 group">
               {/* 40x40px rounded-xl logo box */}
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#26745b] to-[#33856c] flex items-center justify-center shadow-lg shadow-indigo-950/60 group-hover:scale-105 transition-transform">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#4f46e5] to-[#6366f1] flex items-center justify-center shadow-lg shadow-indigo-950/60 group-hover:scale-105 transition-transform">
                 <Package className="w-5 h-5 text-white" />
               </div>
               <div className="flex flex-col">
@@ -189,11 +189,11 @@ export function Layout({ children }: LayoutProps) {
                       to={item.path}
                       onClick={() => setIsMobileMenuOpen(false)}
                       className={`
-                        group flex items-center gap-3 px-3.5 py-2.5 rounded-2xl
+                        layout-sidebar__nav-link group flex items-center gap-3 px-3.5 py-2.5 rounded-2xl
                         text-[13px] font-medium transition-all duration-300
                         ${
                           isActive
-                            ? 'bg-[#26745b] text-white shadow-[0_10px_15px_-3px_rgba(79,70,229,0.4)] font-semibold'
+                            ? 'bg-[#4f46e5] text-white shadow-[0_10px_15px_-3px_rgba(79,70,229,0.4)] font-semibold'
                             : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
                         }
                       `}
@@ -269,7 +269,7 @@ export function Layout({ children }: LayoutProps) {
                 className="flex items-center gap-3 p-1 rounded-2xl hover:bg-slate-50 transition-colors group"
               >
                 <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-emerald-400 p-0.5 shadow-sm">
-                  <div className="w-full h-full bg-white rounded-[14px] flex items-center justify-center font-extrabold text-sm text-[#26745b]">
+                  <div className="w-full h-full bg-white rounded-[14px] flex items-center justify-center font-extrabold text-sm text-[#4f46e5]">
                     {user?.name ? user.name[0].toUpperCase() : '?'}
                   </div>
                 </div>

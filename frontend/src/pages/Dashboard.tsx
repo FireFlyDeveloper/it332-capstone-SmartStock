@@ -240,13 +240,13 @@ export const Dashboard: React.FC = () => {
       </div>
 
       {user?.role === 'admin' && (
-        <section className="flex flex-col gap-4 rounded-3xl border border-[#dce8df] bg-[#eaf2ec] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6" aria-labelledby="analytics-destination-title">
+        <section className="flex flex-col gap-4 rounded-3xl border border-indigo-100 bg-indigo-50 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6" aria-labelledby="analytics-destination-title">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-emerald-800">Detailed analysis</p>
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-indigo-700">Detailed analysis</p>
             <h2 id="analytics-destination-title" className="mt-1 text-lg font-extrabold text-slate-900">Trends and comparisons live in Analytics</h2>
             <p className="mt-1 max-w-2xl text-sm text-slate-600">Open the dedicated workspace for date-filtered sales, product movement, purchases, and stock history.</p>
           </div>
-          <Link to="/analytics" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-[#26745b] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#1d5f49]">
+          <Link to="/analytics" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-[#4f46e5] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#4338ca]">
             Open Analytics <span aria-hidden="true" className="ml-2">→</span>
           </Link>
         </section>
@@ -261,13 +261,13 @@ export const Dashboard: React.FC = () => {
             onRetry={() => setDashboardRefreshKey((current) => current + 1)}
           />
         </div>
-        <section className="rounded-3xl border border-[#e5ece7] bg-white p-5 shadow-sm sm:p-6 xl:col-span-5" aria-labelledby="dashboard-order-status-title">
+        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:col-span-5" aria-labelledby="dashboard-order-status-title">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Current snapshot</p>
               <h2 id="dashboard-order-status-title" className="mt-1 text-lg font-extrabold text-slate-900">Order status</h2>
             </div>
-            <ShoppingBag className="h-5 w-5 text-emerald-700" aria-hidden="true" />
+            <ShoppingBag className="h-5 w-5 text-indigo-600" aria-hidden="true" />
           </div>
           {orderSummaryLoading ? (
             <p role="status" className="mt-6 text-sm text-slate-500">Loading current order counts…</p>
