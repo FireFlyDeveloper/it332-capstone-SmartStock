@@ -13,72 +13,11 @@ import { useData } from '../components/DataContext';
 import { getProductsPage, type ProductsPageResponse } from '../api';
 import { useAuth } from '../components/AuthContext';
 import type { Product } from '../types';
+import { emptyProductForm, toProductFormData, toProductPayload, type ProductFormData } from './inventoryProductForm';
 import { formatCurrency, getStatusColor, checkStockStatus } from '../utils/helpers';
 import { toCSV, downloadCSV } from '../utils/csv';
 import { toast } from 'sonner';
 import { scheduleDebouncedValue } from '../utils/debounce';
-
-type ProductFormData = {
-  name: string;
-  sku: string;
-  category: Product['category'] | '';
-  unit: string;
-  stock: string;
-  price: string;
-  costPrice: string;
-  threshold: string;
-  status: Product['status'] | '';
-  description: string;
-};
-
-const emptyProductForm: ProductFormData = {
-  name: '',
-  sku: '',
-  category: '',
-  unit: '',
-  stock: '',
-  price: '',
-  costPrice: '',
-  threshold: '',
-  status: '',
-  description: '',
-};
-
-function toProductFormData(product: Product): ProductFormData {
-  return {
-    name: product.name,
-    sku: product.sku,
-    category: product.category,
-    unit: product.unit,
-    stock: String(product.stock),
-    price: String(product.price),
-    costPrice: product.costPrice === undefined ? '' : String(product.costPrice),
-    threshold: String(product.threshold),
-    status: product.status,
-    description: product.description ?? '',
-  };
-}
-
-function toProductPayload(form: ProductFormData, includeCostPrice: boolean): Omit<Product, 'id'> {
-  const numericValues = [form.stock, form.price, form.threshold, ...(includeCostPrice ? [form.costPrice] : [])];
-  if (!form.name.trim() || !form.sku.trim() || !form.category || !form.unit.trim() || !form.status ||
-      numericValues.some((value) => value.trim() === '' || !Number.isFinite(Number(value)) || Number(value) < 0)) {
-    throw new Error('Complete all required product fields with valid values.');
-  }
-
-  return {
-    name: form.name.trim(),
-    sku: form.sku.trim(),
-    category: form.category,
-    unit: form.unit.trim(),
-    stock: Number(form.stock),
-    price: Number(form.price),
-    ...(includeCostPrice ? { costPrice: Number(form.costPrice) } : {}),
-    threshold: Number(form.threshold),
-    status: form.status,
-    description: form.description.trim(),
-  };
-}
 
 const PRODUCT_BATCH_SIZES = [10, 25, 50, 100] as const;
 
@@ -222,7 +161,7 @@ export const Inventory: React.FC = () => {
     if (savingProduct) return;
     setSavingProduct(true);
     try {
-      const payload = toProductPayload(formData, isAdmin);
+      const payload = toProductPayload(formData, isAdmin, Boolean(editingProduct));
       if (editingProduct) {
         await updateProduct(editingProduct.id, payload);
         toast.success('Product updated successfully');
@@ -755,20 +694,21 @@ export const Inventory: React.FC = () => {
                     />
                   </div>
                   
-                  <div className="col-span-2">
-                    <label className="label">Status</label>
-                    <select
-                      name="status"
-                      value={formData.status}
-                      onChange={(e) => setFormData((current) => ({ ...current, status: e.target.value as ProductFormData['status'] }))}
-                      className="input"
-                      required
-                    >
-                      <option value="">Select status</option>
-                      <option value="active">Active</option>
-                      <option value="discontinued">Discontinued</option>
-                    </select>
-                  </div>
+                  {editingProduct && (
+                    <div className="col-span-2">
+                      <label className="label">Status</label>
+                      <select
+                        name="status"
+                        value={formData.status}
+                        onChange={(e) => setFormData((current) => ({ ...current, status: e.target.value as ProductFormData['status'] }))}
+                        className="input"
+                        required
+                      >
+                        <option value="active">Active</option>
+                        <option value="discontinued">Discontinued</option>
+                      </select>
+                    </div>
+                  )}
                   
                   <div className="col-span-2">
                     <label className="label">Description (Optional)</label>
