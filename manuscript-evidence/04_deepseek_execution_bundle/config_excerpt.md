@@ -11,6 +11,7 @@
 - Successful insight responses return the exact configured model identifier used for the request and the UI labels it **Configured model** (`backend/src/ai/insights.ts`, `frontend/src/pages/Analytics.tsx`; local commit `0f6477f`). This identifies the configured model string only; it does not authenticate the provider or prove that the model is DeepSeek.
 - The existing `source: "hermes"` field is a code-level marker, not independently verified provider provenance.
 - The system prompt now states that priced receipt costs exclude unpriced receipts and are not a complete acquisition-expenditure total, that inventory values based on reference selling prices are estimates rather than actual procurement/acquisition expenditures, and that a forecast withheld for insufficient history or missing unit classification is not zero demand (`backend/src/ai/hermes.ts`; commits `67660b7`, `6f93a93`). `system_prompt.txt` reflects this source wording. The user prompt has corresponding financial and forecast-availability framing in `backend/src/ai/prompts.ts`.
+- `user_prompt.txt` records the source-level user instructions, including the current forecast-availability rules, but intentionally omits the runtime-appended `JSON.stringify(payload)`. It is not an exact captured outbound message; the real business payload remains unavailable and is not replaced with example values.
 
 ## Payload schema and data minimization
 
