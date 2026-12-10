@@ -136,11 +136,11 @@ export interface DailySalesSummary {
 }
 
 export interface DemandForecastProduct {
-  productId: string; sku: string; name: string; category: string; unit: string; currentStock: number; reorderPoint: number;
+  productId: string; sku: string; name: string; category: string; unit: string; unitKind?: 'discrete' | 'continuous'; currentStock: number; reorderPoint: number;
   price: number;
   history: { month: string; quantity: number }[]; positiveMonths: number; currentMonthToDateQuantity: number; forecastQuantity: number | null;
-  status: 'available' | 'insufficient_history'; stockCoverageDays: number | null; recommendedOrderQuantity: number | null;
-  policyAssessment: 'below_reorder_point' | 'below_forecast' | 'adequate' | 'insufficient_history'
+  status: 'available' | 'insufficient_history' | 'unit_classification_required'; stockCoverageDays: number | null; recommendedOrderQuantity: number | null;
+  policyAssessment: 'below_reorder_point' | 'below_forecast' | 'adequate' | 'insufficient_history' | 'unit_classification_required'
 }
 export interface DemandForecastResponse {
   method: 'simple_exponential_smoothing'; alpha: number; horizonMonths: number; minimumPositiveMonths: number; generatedAt: string; historyMonths: number; assumption: string;

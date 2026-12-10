@@ -14,6 +14,7 @@ import { getProductsPage, type ProductsPageResponse } from '../api';
 import { useAuth } from '../components/AuthContext';
 import type { Product } from '../types';
 import { formatCurrency, getStatusColor, checkStockStatus } from '../utils/helpers';
+import { getStandardForecastUnitKind, resolveForecastUnitKind, type ForecastUnitKind } from '../utils/unitKind';
 import { toCSV, downloadCSV } from '../utils/csv';
 import { toast } from 'sonner';
 
@@ -22,6 +23,7 @@ type ProductFormData = {
   sku: string;
   category: Product['category'] | '';
   unit: string;
+  unitKind: ForecastUnitKind | '';
   stock: string;
   price: string;
   costPrice: string;
@@ -35,6 +37,7 @@ const emptyProductForm: ProductFormData = {
   sku: '',
   category: '',
   unit: '',
+  unitKind: '',
   stock: '',
   price: '',
   costPrice: '',
@@ -49,6 +52,7 @@ function toProductFormData(product: Product): ProductFormData {
     sku: product.sku,
     category: product.category,
     unit: product.unit,
+    unitKind: product.unitKind ?? getStandardForecastUnitKind(product.unit) ?? '',
     stock: String(product.stock),
     price: String(product.price),
     costPrice: product.costPrice === undefined ? '' : String(product.costPrice),
@@ -64,12 +68,15 @@ function toProductPayload(form: ProductFormData): Omit<Product, 'id'> {
       numericValues.some((value) => value.trim() === '' || !Number.isFinite(Number(value)) || Number(value) < 0)) {
     throw new Error('Complete all required product fields with valid values.');
   }
+  const unitKind = resolveForecastUnitKind(form.unit, form.unitKind || undefined);
+  if (!unitKind) throw new Error('Choose whether this nonstandard unit is discrete or continuous before saving.');
 
   return {
     name: form.name.trim(),
     sku: form.sku.trim(),
     category: form.category,
     unit: form.unit.trim(),
+    unitKind,
     stock: Number(form.stock),
     price: Number(form.price),
     costPrice: Number(form.costPrice),
@@ -686,7 +693,14 @@ export const Inventory: React.FC = () => {
                     <select
                       name="unit"
                       value={formData.unit}
-                      onChange={(e) => setFormData((current) => ({ ...current, unit: e.target.value }))}
+                      onChange={(e) => {
+                        const unit = e.target.value;
+                        setFormData((current) => ({
+                          ...current,
+                          unit,
+                          unitKind: getStandardForecastUnitKind(unit) ?? (unit === current.unit ? current.unitKind : ''),
+                        }));
+                      }}
                       className="input"
                       required
                     >
@@ -703,6 +717,24 @@ export const Inventory: React.FC = () => {
                     </select>
                   </div>
                   
+                  <div>
+                    <label className="label" htmlFor="product-unit-kind">Forecast quantity type</label>
+                    <select
+                      id="product-unit-kind"
+                      name="unitKind"
+                      value={getStandardForecastUnitKind(formData.unit) ?? formData.unitKind}
+                      onChange={(e) => setFormData((current) => ({ ...current, unitKind: e.target.value as ForecastUnitKind | '' }))}
+                      className="input"
+                      required={Boolean(formData.unit) && !getStandardForecastUnitKind(formData.unit)}
+                      disabled={!formData.unit || Boolean(getStandardForecastUnitKind(formData.unit))}
+                    >
+                      <option value="">Choose mapping for this unit</option>
+                      <option value="discrete">Discrete — forecasts round up to whole units</option>
+                      <option value="continuous">Continuous — forecasts retain decimals</option>
+                    </select>
+                    <p className="mt-1 text-xs text-slate-500">Standard labels are mapped automatically. Other labels require an explicit choice.</p>
+                  </div>
+
                   <div>
                     <label className="label">Reference Cost (₱)</label>
                     <input

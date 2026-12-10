@@ -133,6 +133,7 @@ CREATE TABLE IF NOT EXISTS products (
     unit_price    NUMERIC(12,2)  NOT NULL DEFAULT 0 CHECK (unit_price >= 0),
     cost_price    NUMERIC(12,2)  NOT NULL DEFAULT 0 CHECK (cost_price >= 0),
     unit          VARCHAR(16)    NOT NULL,
+    unit_kind     VARCHAR(12)    CHECK (unit_kind IS NULL OR unit_kind IN ('discrete', 'continuous')),
     stock         INTEGER        NOT NULL DEFAULT 0 CHECK (stock >= 0),
     threshold     INTEGER        NOT NULL DEFAULT 0 CHECK (threshold >= 0),
     min_stock     INTEGER        NOT NULL DEFAULT 0 CHECK (min_stock >= 0),

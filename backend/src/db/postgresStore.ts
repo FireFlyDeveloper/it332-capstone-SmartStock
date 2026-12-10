@@ -13,6 +13,7 @@ import { setDbSyncActive } from './syncState.js';
 import type { AnalyticsOrderSummary, ItemMovementCursor, ItemMovementRow, MonthlyStockMovementRow, OutboundMovementByUnit, RecentActivityRecord } from '../analytics/analytics.js';
 import { decodeNotificationCursor, encodeNotificationCursor, notificationTypeRank, type NotificationFeedItem, type NotificationPageInput, type NotificationPageResult } from '../notifications/feed.js';
 import type { InventoryPolicyEvent, Product, ProductCreateInput, ProductUpdateInput, StockMovement, StockMovementInput } from '../inventory/store.js';
+import { getStandardForecastUnitKind, isForecastUnitKind } from '../inventory/unitKind.js';
 import type { Order, OrderCreateInput, OrderUpdateInput, PaymentStatus, RefundType } from '../orders/store.js';
 import type { Delivery, DeliveryCreateInput, DeliveryUpdateInput } from '../delivery/store.js';
 import type { UserRecord, Role } from '../auth/users.js';
@@ -98,11 +99,13 @@ export async function listInventoryPolicyHistoryDb(): Promise<InventoryPolicyEve
 // ── PRODUCTS ────────────────────────────────────────────────────────
 
 function rowToProduct(row: Record<string, unknown>): Product {
+  const unit = String(row.unit);
   return {
     id: String(row.id),
     name: String(row.name),
     category: (row.category as 'glass' | 'aluminum' | 'accessory') || 'glass',
-    unit: String(row.unit),
+    unit,
+    unitKind: isForecastUnitKind(row.unit_kind) ? row.unit_kind : getStandardForecastUnitKind(unit) ?? undefined,
     stock: Number(row.stock),
     price: Number(row.unit_price ?? row.price ?? 0),
     costPrice: Number(row.cost_price ?? row.costPrice ?? 0),
@@ -394,8 +397,8 @@ export async function createProductDb(input: ProductCreateInput & { id?: string 
   const sku = input.sku.trim().toUpperCase();
 
   const { rows } = await pool.query(`
-    INSERT INTO products (id, sku, name, category, unit, stock, threshold, min_stock, unit_price, cost_price, status, description)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, $9, $10, $11)
+    INSERT INTO products (id, sku, name, category, unit, unit_kind, stock, threshold, min_stock, unit_price, cost_price, status, description)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9, $10, $11, $12)
     RETURNING *
   `, [
     id,
@@ -403,6 +406,7 @@ export async function createProductDb(input: ProductCreateInput & { id?: string 
     input.name.trim(),
     input.category,
     input.unit.trim(),
+    input.unitKind ?? getStandardForecastUnitKind(input.unit),
     input.stock,
     input.threshold,
     input.price,
@@ -423,6 +427,9 @@ export async function updateProductDb(id: string, input: ProductUpdateInput): Pr
   const nextName = input.name === undefined ? current.name : input.name.trim();
   const nextCategory = input.category ?? current.category;
   const nextUnit = input.unit === undefined ? current.unit : input.unit.trim();
+  const nextUnitKind = input.unitKind ?? (input.unit !== undefined && input.unit.trim().toLowerCase() !== current.unit.trim().toLowerCase()
+    ? getStandardForecastUnitKind(nextUnit)
+    : current.unitKind ?? getStandardForecastUnitKind(nextUnit));
   const nextStock = input.stock ?? current.stock;
   const nextPrice = input.price ?? current.price;
   const nextCostPrice = input.costPrice ?? current.costPrice ?? 0;
@@ -432,12 +439,12 @@ export async function updateProductDb(id: string, input: ProductUpdateInput): Pr
 
   const { rows } = await pool.query(`
     UPDATE products
-    SET sku = $2, name = $3, category = $4, unit = $5, stock = $6, unit_price = $7, cost_price = $8,
-        threshold = $9, min_stock = $9, status = $10, description = $11, updated_at = NOW()
+    SET sku = $2, name = $3, category = $4, unit = $5, unit_kind = $6, stock = $7, unit_price = $8, cost_price = $9,
+        threshold = $10, min_stock = $10, status = $11, description = $12, updated_at = NOW()
     WHERE id = $1 AND deleted_at IS NULL
     RETURNING *
   `, [
-    id, nextSku, nextName, nextCategory, nextUnit, nextStock, nextPrice, nextCostPrice, nextThreshold, nextStatus, nextDescription
+    id, nextSku, nextName, nextCategory, nextUnit, nextUnitKind, nextStock, nextPrice, nextCostPrice, nextThreshold, nextStatus, nextDescription
   ]);
   return rows[0] ? rowToProduct(rows[0]) : null;
 }
@@ -1120,21 +1127,23 @@ export interface DemandForecastDbPage {
     name: string;
     category: string;
     unit: string;
+    unitKind?: 'discrete' | 'continuous';
     currentStock: number;
     reorderPoint: number;
     history: Array<{ month: string; quantity: number }>;
     positiveMonths: number;
     currentMonthToDateQuantity: number;
     forecastQuantity: number | null;
-    status: 'available' | 'insufficient_history';
+    status: 'available' | 'insufficient_history' | 'unit_classification_required';
     stockCoverageDays: number | null;
     recommendedOrderQuantity: number | null;
-    policyAssessment: 'below_reorder_point' | 'below_forecast' | 'adequate' | 'insufficient_history';
+    policyAssessment: 'below_reorder_point' | 'below_forecast' | 'adequate' | 'insufficient_history' | 'unit_classification_required';
   }>;
   summary: {
     productCount: number;
     availableForecasts: number;
     insufficientHistory: number;
+    unitClassificationRequired: number;
     belowReorderPoint: number;
     recommendedOrderQuantity: number;
   };
@@ -1183,7 +1192,7 @@ export async function listDemandForecastPageDb(input: {
         AND o.created_at < $1::timestamptz
       GROUP BY item.value->>'productId'
     ), product_months AS (
-      SELECT p.id::text AS product_id, p.sku, p.name, COALESCE(NULLIF(p.category, ''), 'glass') AS category, p.unit, p.stock, p.threshold, p.unit_price AS price,
+      SELECT p.id::text AS product_id, p.sku, p.name, COALESCE(NULLIF(p.category, ''), 'glass') AS category, p.unit, p.unit_kind, p.stock, p.threshold, p.unit_price AS price,
         m.month, COALESCE(ol.quantity, 0)::double precision AS quantity,
         COALESCE(mtd.quantity, 0)::double precision AS current_month_to_date_quantity
       FROM products p CROSS JOIN months m
@@ -1206,29 +1215,35 @@ export async function listDemandForecastPageDb(input: {
         ROUND(forecast::numeric, 2)::double precision AS forecast_quantity
       FROM forecast_steps ORDER BY product_id, month_number DESC
     ), product_metrics AS (
-      SELECT n.product_id, n.sku, n.name, n.category, n.unit, n.stock, n.threshold, n.price,
+      SELECT n.product_id, n.sku, n.name, n.category, n.unit, n.unit_kind, n.stock, n.threshold, n.price,
         jsonb_agg(jsonb_build_object('month', to_char(n.month, 'YYYY-MM'), 'quantity', n.quantity) ORDER BY n.month) AS history,
         COUNT(*) FILTER (WHERE n.quantity > 0)::int AS positive_months,
         n.current_month_to_date_quantity,
         f.forecast_quantity
       FROM numbered n JOIN forecast_values f ON f.product_id = n.product_id
-      GROUP BY n.product_id, n.sku, n.name, n.category, n.unit, n.stock, n.threshold, n.price, n.current_month_to_date_quantity, f.forecast_quantity
+      GROUP BY n.product_id, n.sku, n.name, n.category, n.unit, n.unit_kind, n.stock, n.threshold, n.price, n.current_month_to_date_quantity, f.forecast_quantity
     ), report_rows AS (
-      SELECT product_id, sku, name, category, unit, stock, threshold, price, history, positive_months, current_month_to_date_quantity,
-        CASE WHEN positive_months >= 3 THEN forecast_quantity END AS forecast_quantity,
-        CASE WHEN positive_months >= 3 THEN 'available' ELSE 'insufficient_history' END AS status,
-        CASE WHEN positive_months >= 3 AND forecast_quantity > 0 THEN ROUND(stock::numeric / forecast_quantity * 30)::int END AS stock_coverage_days,
-        CASE WHEN positive_months >= 3 THEN GREATEST(0, CEIL(forecast_quantity + threshold - stock))::int END AS recommended_order_quantity,
+      SELECT product_id, sku, name, category, unit, unit_kind, stock, threshold, price, history, positive_months, current_month_to_date_quantity,
+        CASE WHEN positive_months >= 3 AND unit_kind IS NOT NULL THEN forecast_quantity END AS forecast_quantity,
+        CASE WHEN positive_months < 3 THEN 'insufficient_history'
+          WHEN unit_kind IS NULL THEN 'unit_classification_required' ELSE 'available' END AS status,
+        CASE WHEN positive_months >= 3 AND unit_kind IS NOT NULL AND forecast_quantity > 0 THEN ROUND(stock::numeric / forecast_quantity * 30)::int END AS stock_coverage_days,
+        CASE WHEN positive_months >= 3 AND unit_kind IS NOT NULL THEN
+          CASE WHEN unit_kind = 'discrete' THEN GREATEST(0, CEIL(forecast_quantity::numeric + threshold - stock))
+            ELSE GREATEST(0, ROUND(forecast_quantity::numeric + threshold - stock, 2)) END
+        END AS recommended_order_quantity,
         CASE WHEN stock <= threshold THEN 'below_reorder_point'
           WHEN positive_months < 3 THEN 'insufficient_history'
+          WHEN unit_kind IS NULL THEN 'unit_classification_required'
           WHEN stock < forecast_quantity THEN 'below_forecast' ELSE 'adequate' END AS policy_assessment
       FROM product_metrics
     ), totals AS (
       SELECT COUNT(*)::int AS product_count,
         COUNT(*) FILTER (WHERE forecast_quantity IS NOT NULL)::int AS available_forecasts,
-        COUNT(*) FILTER (WHERE forecast_quantity IS NULL)::int AS insufficient_history,
+        COUNT(*) FILTER (WHERE status = 'insufficient_history')::int AS insufficient_history,
+        COUNT(*) FILTER (WHERE unit_kind IS NULL)::int AS unit_classification_required,
         COUNT(*) FILTER (WHERE policy_assessment = 'below_reorder_point')::int AS below_reorder_point,
-        COALESCE(SUM(recommended_order_quantity), 0)::int AS recommended_order_quantity
+        COALESCE(SUM(recommended_order_quantity), 0)::numeric AS recommended_order_quantity
       FROM report_rows
     ), page_rows AS (
       SELECT * FROM report_rows
@@ -1251,16 +1266,17 @@ export async function listDemandForecastPageDb(input: {
     const rawHistory = typeof row.history === 'string' ? JSON.parse(row.history) : row.history;
     const history = (Array.isArray(rawHistory) ? rawHistory : []) as Array<Record<string, unknown>>;
     return {
-      productId: String(row.product_id), sku: String(row.sku), name: String(row.name), category: String(row.category), unit: String(row.unit), price: Number(row.price ?? 0),
+      productId: String(row.product_id), sku: String(row.sku), name: String(row.name), category: String(row.category), unit: String(row.unit),
+      ...(isForecastUnitKind(row.unit_kind) ? { unitKind: row.unit_kind } : {}), price: Number(row.price ?? 0),
       currentStock: Number(row.stock ?? 0), reorderPoint: Number(row.threshold ?? 0),
       history: history.map((entry) => ({ month: String(entry.month), quantity: Number(entry.quantity ?? 0) })),
       positiveMonths: Number(row.positive_months ?? 0),
       currentMonthToDateQuantity: Number(row.current_month_to_date_quantity ?? 0),
       forecastQuantity: row.forecast_quantity == null ? null : Number(row.forecast_quantity),
-      status: String(row.status) as 'available' | 'insufficient_history',
+      status: String(row.status) as 'available' | 'insufficient_history' | 'unit_classification_required',
       stockCoverageDays: row.stock_coverage_days == null ? null : Number(row.stock_coverage_days),
       recommendedOrderQuantity: row.recommended_order_quantity == null ? null : Number(row.recommended_order_quantity),
-      policyAssessment: String(row.policy_assessment) as 'below_reorder_point' | 'below_forecast' | 'adequate' | 'insufficient_history',
+      policyAssessment: String(row.policy_assessment) as 'below_reorder_point' | 'below_forecast' | 'adequate' | 'insufficient_history' | 'unit_classification_required',
     };
   });
   const hasMore = rawItems.length > input.limit;

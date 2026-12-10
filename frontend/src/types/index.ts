@@ -9,6 +9,7 @@ export interface Product {
   name: string;
   category: 'glass' | 'aluminum' | 'accessory';
   unit: string;
+  unitKind?: 'discrete' | 'continuous';
   stock: number;
   price: number;
   costPrice?: number;

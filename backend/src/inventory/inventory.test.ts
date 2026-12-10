@@ -163,6 +163,7 @@ describe('product inventory routes', () => {
         name: 'Analytics Accessory',
         category: 'accessory',
         unit: 'set',
+        unitKind: 'discrete',
         stock: 3,
         price: 40,
         costPrice: 20,
@@ -194,6 +195,7 @@ describe('product inventory routes', () => {
         name: 'Sliding Lock Set',
         category: 'aluminum',
         unit: 'set',
+        unitKind: 'discrete',
         stock: 5,
         price: 320,
         costPrice: 125,
@@ -252,6 +254,44 @@ describe('product inventory routes', () => {
     const result = await filtered.json() as { items: Array<{ sku: string; category: string }>; page: { totalCount: number } };
     expect(result.page.totalCount).toBe(1);
     expect(result.items).toContainEqual(expect.objectContaining({ sku: 'ACC-HANDLE-01', category: 'accessory' }));
+  });
+
+  it('requires explicit discrete/continuous mappings for nonstandard units', async () => {
+    const token = await login(app, ADMIN);
+    const headers = { authorization: 'Bearer ' + token, 'content-type': 'application/json' };
+    const base = { name: 'Legacy Pack', category: 'accessory', stock: 2, price: 15, costPrice: 8, threshold: 1 };
+
+    const missingMapping = await app.request('/products', {
+      method: 'POST', headers,
+      body: JSON.stringify({ ...base, sku: 'LEGACY-UNMAPPED', unit: 'crate' }),
+    });
+    expect(missingMapping.status).toBe(400);
+    expect(await missingMapping.json()).toMatchObject({ error: expect.stringContaining('unitKind is required') });
+
+    const mapped = await app.request('/products', {
+      method: 'POST', headers,
+      body: JSON.stringify({ ...base, sku: 'LEGACY-MAPPED', unit: 'crate', unitKind: 'discrete' }),
+    });
+    expect(mapped.status).toBe(201);
+    const created = await mapped.json() as { id: string; unitKind: string };
+    expect(created.unitKind).toBe('discrete');
+
+    const invalidStandardMapping = await app.request('/products', {
+      method: 'POST', headers,
+      body: JSON.stringify({ ...base, sku: 'SHEET-CONFLICT', unit: 'sheet', unitKind: 'continuous' }),
+    });
+    expect(invalidStandardMapping.status).toBe(400);
+
+    const changeWithoutMapping = await app.request('/products/' + created.id, {
+      method: 'PUT', headers, body: JSON.stringify({ unit: 'roll' }),
+    });
+    expect(changeWithoutMapping.status).toBe(400);
+
+    const changeWithMapping = await app.request('/products/' + created.id, {
+      method: 'PUT', headers, body: JSON.stringify({ unit: 'roll', unitKind: 'continuous' }),
+    });
+    expect(changeWithMapping.status).toBe(200);
+    expect(await changeWithMapping.json()).toMatchObject({ unit: 'roll', unitKind: 'continuous' });
   });
 
   it('accepts an empty optional description when creating a product', async () => {

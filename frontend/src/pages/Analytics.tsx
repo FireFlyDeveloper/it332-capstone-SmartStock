@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 
 import { formatCurrency } from '../utils/helpers';
-import { isDiscreteForecastUnit } from '../utils/forecastQuantity';
+import { formatForecastQuantity } from '../utils/forecastQuantity';
 import { getDateRangeForPreset, type DateRangePreset, type QuickDateRangePreset } from '../utils/dateRange';
 import { formatCalendarMonth, latestConsecutiveCompleteMonths } from '../utils/monthlyTrend';
 import { FullScreenLoading } from '../components/FullScreenLoading';
@@ -36,12 +36,12 @@ import {
 
 type MovementPeriodMode = 'month' | 'range';
 
-function isDiscreteUnit(unit: string): boolean {
-  return isDiscreteForecastUnit(unit);
+function formatPlanQuantity(value: number, unit: string, unitKind?: 'discrete' | 'continuous'): string {
+  return formatForecastQuantity(value, unit, unitKind);
 }
 
-function formatPlanQuantity(value: number, unit: string): string {
-  return `${isDiscreteUnit(unit) ? Math.ceil(value) : value} ${unit}`;
+function formatRecordedQuantity(value: number, unit: string): string {
+  return `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${unit}`;
 }
 
 const STOCK_CHECK_LABELS: Record<DemandForecastProduct['policyAssessment'], string> = {
@@ -49,6 +49,7 @@ const STOCK_CHECK_LABELS: Record<DemandForecastProduct['policyAssessment'], stri
   below_forecast: 'May run low',
   adequate: 'Stock looks adequate',
   insufficient_history: 'Not enough sales history',
+  unit_classification_required: 'Needs unit mapping',
 };
 
 function describeFastMovingCutoff(threshold: number): string {
@@ -127,6 +128,7 @@ export const Analytics: React.FC = () => {
   const [forecastGraphProductId, setForecastGraphProductId] = useState<string | null>(null);
   const [forecastPage, setForecastPage] = useState<DemandForecastPageResponse['page'] | null>(null);
   const [forecastMetadata, setForecastMetadata] = useState<Pick<DemandForecastPageResponse, 'method' | 'alpha' | 'horizonMonths' | 'minimumPositiveMonths' | 'historyMonths' | 'assumption'> | null>(null);
+  const [forecastUnitClassificationRequired, setForecastUnitClassificationRequired] = useState(0);
   const [forecastLoadingMore, setForecastLoadingMore] = useState(false);
   const [forecastLoadMoreError, setForecastLoadMoreError] = useState('');
   const forecastSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -408,6 +410,7 @@ export const Analytics: React.FC = () => {
     setForecast([]);
     setForecastPage(null);
     setForecastMetadata(null);
+    setForecastUnitClassificationRequired(0);
     setForecastLoading(true);
     setForecastError('');
     setForecastLoadMoreError('');
@@ -418,6 +421,7 @@ export const Analytics: React.FC = () => {
         if (requestId !== forecastRequestRef.current) return;
         setForecast(result.products);
         setForecastPage(result.page);
+        setForecastUnitClassificationRequired(result.summary.unitClassificationRequired ?? 0);
         setForecastMetadata({
           method: result.method,
           alpha: result.alpha,
@@ -449,6 +453,7 @@ export const Analytics: React.FC = () => {
       if (requestId !== forecastRequestRef.current) return;
       setForecast((current) => [...current, ...result.products]);
       setForecastPage(result.page);
+      setForecastUnitClassificationRequired(result.summary.unitClassificationRequired ?? 0);
     } catch (error) {
       if (requestId === forecastRequestRef.current) setForecastLoadMoreError(error instanceof Error ? error.message : 'Could not load more forecast rows.');
     } finally {
@@ -812,9 +817,10 @@ export const Analytics: React.FC = () => {
             <div className="border-b border-violet-100 bg-violet-50/60 p-4 text-xs text-slate-600">
               {forecastMetadata ? <><p className="font-semibold text-slate-700">Method: {forecastMetadata.method === 'simple_exponential_smoothing' ? 'Simple Exponential Smoothing (SES)' : forecastMetadata.method} · α = {forecastMetadata.alpha} · {forecastMetadata.horizonMonths}-month forecast horizon.</p><p className="mt-1">Select View graph on a product row to open its historical forecast comparison. History: up to the previous {forecastMetadata.historyMonths} complete UTC calendar months. Delivered orders are grouped by their order-created month, independent of this page’s delivery-date filter. A product needs sales in at least {forecastMetadata.minimumPositiveMonths} different months. Current-month delivered sales are shown separately as month-to-date and are excluded from the estimate.</p><p className="mt-1">{forecastMetadata.assumption}</p></> : <p>Loading forecast method and history details…</p>}
             </div>
+            {!forecastLoading && !forecastError && forecastUnitClassificationRequired > 0 && <p role="status" className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{forecastUnitClassificationRequired} product{forecastUnitClassificationRequired === 1 ? '' : 's'} need an explicit discrete or continuous unit mapping in Inventory before a forecast and suggested restock can be shown. Existing nonstandard labels are not guessed.</p>}
             {forecastLoading ? <p className="p-8 text-center text-sm text-slate-500">Preparing demand estimates…</p>
               : forecastError ? <div role="alert" className="p-8 text-center text-sm text-rose-700"><p>We could not load the demand estimates. Please try again.</p><button type="button" onClick={() => setForecastRefreshKey((current) => current + 1)} className="mt-3 font-semibold text-indigo-600 hover:text-indigo-800">Retry</button></div>
-                : availableForecastRows.length === 0 ? <p className="p-6 text-center text-sm text-slate-600">No products have enough sales history for an estimate yet. We need recorded sales in at least three months.</p>
+                : availableForecastRows.length === 0 ? <p className="p-6 text-center text-sm text-slate-600">No products currently meet both forecast requirements: recorded sales in at least three months and an explicit unit mapping.</p>
                   : <div ref={forecastScrollerRef} onScroll={handleForecastScroll} className="max-h-96 overflow-auto">
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[920px]">
@@ -838,9 +844,9 @@ export const Analytics: React.FC = () => {
                             return <tr key={item.productId}>
                               <td className="px-4 py-3"><p className="text-sm font-semibold text-slate-800">{item.name}</p><p className="text-xs text-slate-500">Code: {item.sku} · {item.category}</p></td>
                               <td className="px-4 py-3 text-right text-sm text-slate-700"><span title="On hand / minimum level">{item.currentStock} / {item.reorderPoint} {item.unit}</span><div className="ml-auto mt-2 h-1.5 w-28 overflow-hidden rounded-full bg-slate-100"><div className={`h-full ${item.currentStock < item.reorderPoint ? 'bg-rose-500' : 'bg-emerald-500'}`} style={{ width: `${stockRatio}%` }} /></div></td>
-                              <td className="px-4 py-3 text-right text-sm font-semibold text-slate-700">{formatPlanQuantity(item.forecastQuantity!, item.unit)}</td>
-                              <td className="px-4 py-3 text-right text-sm text-slate-500">{Number.isFinite(item.currentMonthToDateQuantity) ? formatPlanQuantity(item.currentMonthToDateQuantity, item.unit) : 'Not available from API'}</td>
-                              <td className="px-4 py-3 text-right text-sm font-bold text-violet-700">{item.recommendedOrderQuantity === null ? '—' : formatPlanQuantity(item.recommendedOrderQuantity, item.unit)}</td>
+                              <td className="px-4 py-3 text-right text-sm font-semibold text-slate-700">{formatPlanQuantity(item.forecastQuantity!, item.unit, item.unitKind)}</td>
+                              <td className="px-4 py-3 text-right text-sm text-slate-500">{Number.isFinite(item.currentMonthToDateQuantity) ? formatRecordedQuantity(item.currentMonthToDateQuantity, item.unit) : 'Not available from API'}</td>
+                              <td className="px-4 py-3 text-right text-sm font-bold text-violet-700">{item.recommendedOrderQuantity === null ? '—' : formatPlanQuantity(item.recommendedOrderQuantity, item.unit, item.unitKind)}</td>
                               <td className="px-4 py-3 text-right text-sm text-slate-700">{item.stockCoverageDays === null ? '—' : `${item.stockCoverageDays} days`}</td>
                               <td className="px-4 py-3 text-sm text-slate-700"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${statusClass}`}>{STOCK_CHECK_LABELS[item.policyAssessment]}</span></td>
                               <td className="px-4 py-3 text-right text-sm text-slate-500">{item.positiveMonths} months</td>

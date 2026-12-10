@@ -56,6 +56,7 @@ export default function DemandForecastEvidence({ product, onClose }: Props) {
       backtest.minimumPositiveMonths,
       Number.isFinite(selectedProduct.currentMonthToDateQuantity) ? selectedProduct.currentMonthToDateQuantity : null,
       selectedProduct.unit,
+      selectedProduct.unitKind,
     )
     : []
 
@@ -99,7 +100,7 @@ export default function DemandForecastEvidence({ product, onClose }: Props) {
                     <ComposedChart data={chartData} margin={{ top: 8, right: 12, left: 4, bottom: 4 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                       <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                      <YAxis allowDecimals={!isDiscreteForecastUnit(selectedProduct.unit)} tick={{ fontSize: 11 }} width={54} />
+                      <YAxis allowDecimals={!isDiscreteForecastUnit(selectedProduct.unit, selectedProduct.unitKind)} tick={{ fontSize: 11 }} width={54} />
                       <Tooltip content={({ active, payload }) => {
                         const point = payload?.[0]?.payload as ForecastChartPoint | undefined
                         if (!active || !point) return null
@@ -107,8 +108,8 @@ export default function DemandForecastEvidence({ product, onClose }: Props) {
                         return <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-lg">
                           <p className="mb-2 font-bold text-slate-900">{point.month}{point.isMonthToDate ? ' · current month' : point.isFutureEstimate ? ' · forecast target' : ''}</p>
                           <p>{point.isMonthToDate ? 'Actual sales to date' : 'Actual sales'}: {point.actualQuantity === null ? 'not available yet' : quantity(point.actualQuantity, selectedProduct.unit)}</p>
-                          <p>SES forecast: {point.forecastQuantity === null ? 'unavailable' : formatForecastQuantity(point.forecastQuantity, selectedProduct.unit)}</p>
-                          <p>Previous-month baseline: {point.previousMonthForecastQuantity === null ? 'unavailable' : formatForecastQuantity(point.previousMonthForecastQuantity, selectedProduct.unit)}</p>
+                          <p>SES forecast: {point.forecastQuantity === null ? 'unavailable' : formatForecastQuantity(point.forecastQuantity, selectedProduct.unit, selectedProduct.unitKind)}</p>
+                          <p>Previous-month baseline: {point.previousMonthForecastQuantity === null ? 'unavailable' : formatForecastQuantity(point.previousMonthForecastQuantity, selectedProduct.unit, selectedProduct.unitKind)}</p>
                           <p>SES absolute error: {point.absoluteError === null ? (point.isMonthToDate ? 'not compared until month closes' : '—') : quantity(point.absoluteError, selectedProduct.unit)}</p>
                           <p>Baseline absolute error: {point.previousMonthAbsoluteError === null ? (point.isMonthToDate ? 'not compared until month closes' : '—') : quantity(point.previousMonthAbsoluteError, selectedProduct.unit)}</p>
                           <p className="mt-2 text-slate-600">History: {point.positiveHistoryMonths}/{point.historyMonths} positive months (minimum {point.minimumPositiveMonths}); {eligible ? 'eligible' : 'insufficient history'}</p>
@@ -127,8 +128,8 @@ export default function DemandForecastEvidence({ product, onClose }: Props) {
                     <thead><tr><th>Month</th><th>SES forecast</th><th>Previous-month baseline</th><th>Actual sales (current month to date)</th><th>SES absolute error</th><th>Baseline absolute error</th><th>Positive history months</th><th>History window months</th><th>Eligibility</th></tr></thead>
                     <tbody>{chartData.map((point) => <tr key={point.month}>
                       <th scope="row">{point.month}{point.isMonthToDate ? ' (current month-to-date actual)' : point.isFutureEstimate ? ' (forecast target)' : ''}</th>
-                      <td>{point.forecastQuantity === null ? 'Unavailable' : formatForecastQuantity(point.forecastQuantity, selectedProduct.unit)}</td>
-                      <td>{point.previousMonthForecastQuantity === null ? 'Unavailable' : formatForecastQuantity(point.previousMonthForecastQuantity, selectedProduct.unit)}</td>
+                      <td>{point.forecastQuantity === null ? 'Unavailable' : formatForecastQuantity(point.forecastQuantity, selectedProduct.unit, selectedProduct.unitKind)}</td>
+                      <td>{point.previousMonthForecastQuantity === null ? 'Unavailable' : formatForecastQuantity(point.previousMonthForecastQuantity, selectedProduct.unit, selectedProduct.unitKind)}</td>
                       <td>{point.actualQuantity === null ? 'Not available yet' : quantity(point.actualQuantity, selectedProduct.unit)}</td>
                       <td>{point.absoluteError === null ? '—' : quantity(point.absoluteError, selectedProduct.unit)}</td>
                       <td>{point.previousMonthAbsoluteError === null ? '—' : quantity(point.previousMonthAbsoluteError, selectedProduct.unit)}</td>

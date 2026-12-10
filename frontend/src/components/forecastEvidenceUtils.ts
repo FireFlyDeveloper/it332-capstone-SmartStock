@@ -24,16 +24,17 @@ export function buildForecastChartData(
   minimumPositiveMonths: number,
   targetActualQuantity: number | null,
   unit: string,
+  unitKind?: 'discrete' | 'continuous',
 ): ForecastChartPoint[] {
   return [
     ...periods.map((period) => ({
       month: period.month,
       forecastQuantity: period.forecastQuantity === null
         ? null
-        : roundForecastQuantityForDisplay(period.forecastQuantity, unit),
+        : roundForecastQuantityForDisplay(period.forecastQuantity, unit, unitKind),
       actualQuantity: period.actualQuantity,
       absoluteError: period.absoluteError,
-      previousMonthForecastQuantity: roundForecastQuantityForDisplay(period.previousMonthForecastQuantity, unit),
+      previousMonthForecastQuantity: roundForecastQuantityForDisplay(period.previousMonthForecastQuantity, unit, unitKind),
       previousMonthAbsoluteError: period.previousMonthAbsoluteError,
       positiveHistoryMonths: period.positiveHistoryMonths,
       historyMonths,
@@ -45,11 +46,11 @@ export function buildForecastChartData(
       month: targetMonth,
       forecastQuantity: targetEstimate === null
         ? null
-        : roundForecastQuantityForDisplay(targetEstimate, unit),
+        : roundForecastQuantityForDisplay(targetEstimate, unit, unitKind),
       actualQuantity: targetActualQuantity,
       absoluteError: null,
       previousMonthForecastQuantity: periods.length
-        ? roundForecastQuantityForDisplay(periods[periods.length - 1].actualQuantity, unit)
+        ? roundForecastQuantityForDisplay(periods[periods.length - 1].actualQuantity, unit, unitKind)
         : null,
       previousMonthAbsoluteError: null,
       positiveHistoryMonths: targetPositiveHistoryMonths,

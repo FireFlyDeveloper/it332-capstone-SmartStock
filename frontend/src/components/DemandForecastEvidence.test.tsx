@@ -44,6 +44,16 @@ describe('DemandForecastEvidence', () => {
     expect(chart.map((point) => point.previousMonthAbsoluteError)).toEqual([2, 3, null])
   })
 
+  it('uses an explicit custom mapping for forecast chart rounding and withholds unknown forecasts', () => {
+    const mapped = buildForecastChartData(backtestPeriods, '2026-11', 6.25, 3, 12, 3, 8.5, 'legacy-pack', 'discrete')
+    expect(mapped.map((point) => point.forecastQuantity)).toEqual([6, 6, 7])
+    expect(mapped.map((point) => point.actualQuantity)).toEqual([7, 4, 8.5])
+
+    const unknown = buildForecastChartData(backtestPeriods, '2026-11', 6.25, 3, 12, 3, 8.5, 'legacy-label')
+    expect(unknown.every((point) => point.forecastQuantity === null && point.previousMonthForecastQuantity === null)).toBe(true)
+    expect(unknown.map((point) => point.actualQuantity)).toEqual([7, 4, 8.5])
+  })
+
   it('uses the current calendar month as the next target after the last complete history month', () => {
     expect(forecastTargetMonth('2026-11-28T23:45:00.000Z')).toBe('2026-11')
     expect(forecastTargetMonth('not-a-date')).toBe('Forecast target')

@@ -32,6 +32,7 @@ import {
   buildItemMovementClassification,
   paginateItemMovement,
   simpleExponentialSmoothingForecast,
+  roundForecastQuantityForDisplay,
 } from './analytics.js';
 
 function buildApp() {
@@ -478,6 +479,35 @@ describe('analytics pure functions', () => {
       { month: '2026-08', quantity: 2 }, { month: '2026-09', quantity: 3 }, { month: '2026-10', quantity: 4 },
     ]);
     expect(result.products[0].currentMonthToDateQuantity).toBe(5);
+  });
+
+  it('withholds forecasts for unmapped legacy units and applies explicit display mappings', () => {
+    _resetOrderStore(false);
+    const products = [
+      { id: 'unknown', sku: 'U-1', name: 'Legacy Pack', category: 'accessory' as const, unit: 'legacy-pack', stock: 10, price: 1, threshold: 2, status: 'active' as const },
+      { id: 'discrete', sku: 'D-1', name: 'Custom Piece', category: 'accessory' as const, unit: 'carton', unitKind: 'discrete' as const, stock: 10, price: 1, threshold: 2, status: 'active' as const },
+      { id: 'continuous', sku: 'C-1', name: 'Custom Length', category: 'accessory' as const, unit: 'strip', unitKind: 'continuous' as const, stock: 10, price: 1, threshold: 2, status: 'active' as const },
+      { id: 'standard', sku: 'S-1', name: 'Standard Pieces', category: 'accessory' as const, unit: 'pcs', stock: 10, price: 1, threshold: 2, status: 'active' as const },
+    ];
+    for (const [index, month] of ['2026-04', '2026-05', '2026-06'].entries()) {
+      const order = createOrder({
+        referenceNumber: `UNIT-MAP-${index}`,
+        customerName: 'Customer', customerPhone: '1', deliveryAddress: 'x', deliveryDate: `${month}-10`,
+        items: products.map((product) => ({ productId: product.id, name: product.name, quantity: index + 1, unitPrice: 1 })),
+      });
+      order.createdAt = `${month}-10T00:00:00.000Z`;
+      order.orderStatus = 'delivered';
+    }
+
+    const report = buildDemandForecast(listOrders(), products, 3, new Date('2026-07-01T00:00:00.000Z'));
+    const byId = new Map(report.products.map((product) => [product.productId, product]));
+    expect(byId.get('unknown')).toMatchObject({ status: 'unit_classification_required', forecastQuantity: null, recommendedOrderQuantity: null });
+    expect(byId.get('discrete')).toMatchObject({ status: 'available', unitKind: 'discrete', forecastQuantity: 1.81 });
+    expect(roundForecastQuantityForDisplay(byId.get('discrete')!.forecastQuantity!, 'carton', byId.get('discrete')!.unitKind)).toBe(2);
+    expect(byId.get('continuous')).toMatchObject({ status: 'available', unitKind: 'continuous', forecastQuantity: 1.81 });
+    expect(roundForecastQuantityForDisplay(byId.get('continuous')!.forecastQuantity!, 'strip', byId.get('continuous')!.unitKind)).toBe(1.81);
+    expect(byId.get('standard')).toMatchObject({ status: 'available', unitKind: 'discrete', forecastQuantity: 1.81 });
+    expect(report.summary).toMatchObject({ availableForecasts: 3, insufficientHistory: 0, unitClassificationRequired: 1 });
   });
 
   it('keeps current low-stock status when a product has insufficient forecast history', () => {

@@ -7,6 +7,7 @@
 
 import type { Order } from '../orders/store.js';
 import type { Product, StockMovement } from '../inventory/store.js';
+import { resolveForecastUnitKind, type ForecastUnitKind } from '../inventory/unitKind.js';
 
 export interface MonthlySalesTrendRow {
   month: string;
@@ -959,23 +960,23 @@ export function simpleExponentialSmoothingForecast(quantities: number[], alpha =
   return { alpha, forecast: roundTwo(forecast) };
 }
 
-const DISCRETE_FORECAST_UNITS = new Set(['pcs', 'pc', 'piece', 'pieces', 'unit', 'units', 'box', 'boxes', 'set', 'sets', 'sheet', 'sheets']);
-
-export function isDiscreteForecastUnit(unit: string): boolean {
-  return DISCRETE_FORECAST_UNITS.has(unit.trim().toLowerCase());
+export function isDiscreteForecastUnit(unit: string, unitKind?: ForecastUnitKind): boolean {
+  return resolveForecastUnitKind(unit, unitKind) === 'discrete';
 }
 
-export function roundForecastQuantityForDisplay(value: number, unit: string): number {
-  return Number.isFinite(value) && isDiscreteForecastUnit(unit) ? Math.ceil(value) : value;
+export function roundForecastQuantityForDisplay(value: number, unit: string, unitKind?: ForecastUnitKind): number | null {
+  if (!Number.isFinite(value) || !resolveForecastUnitKind(unit, unitKind)) return null;
+  return isDiscreteForecastUnit(unit, unitKind) ? Math.ceil(value) : value;
 }
 
-export type PolicyAssessment = 'below_reorder_point' | 'below_forecast' | 'adequate' | 'insufficient_history';
+export type PolicyAssessment = 'below_reorder_point' | 'below_forecast' | 'adequate' | 'insufficient_history' | 'unit_classification_required';
 export interface DemandForecastProduct {
   productId: string; sku: string; name: string; category: Product['category']; unit: string;
   price: number;
   currentStock: number; reorderPoint: number; history: MonthlyQuantity[]; positiveMonths: number;
   currentMonthToDateQuantity: number;
-  forecastQuantity: number | null; status: 'available' | 'insufficient_history';
+  unitKind?: ForecastUnitKind;
+  forecastQuantity: number | null; status: 'available' | 'insufficient_history' | 'unit_classification_required';
   stockCoverageDays: number | null; recommendedOrderQuantity: number | null;
   policyAssessment: PolicyAssessment;
 }
@@ -983,7 +984,7 @@ export interface DemandForecastReport {
   method: 'simple_exponential_smoothing'; alpha: number; horizonMonths: 1; minimumPositiveMonths: 3;
   generatedAt: string; historyMonths: number; assumption: string;
   products: DemandForecastProduct[];
-  summary: { productCount: number; availableForecasts: number; insufficientHistory: number;
+  summary: { productCount: number; availableForecasts: number; insufficientHistory: number; unitClassificationRequired: number;
     belowReorderPoint: number; recommendedOrderQuantity: number };
 }
 
@@ -995,7 +996,7 @@ function completeMonthKeys(now: Date, count: number): string[] {
   });
 }
 
-export const DEMAND_FORECAST_ASSUMPTION = 'SES initializes F1 = A1 (the first observed quantity) and retains forecasts to two decimal places. Displayed forecasts for discrete units round up to the next whole unit; backtest errors use the two-decimal forecast. Current-policy assessment only; suggested order quantity targets one forecast month plus the current reorder point. No historical stockout, lead-time, or holding-cost effects are inferred.';
+export const DEMAND_FORECAST_ASSUMPTION = 'SES initializes F1 = A1 (the first observed quantity) and retains forecasts to two decimal places. Standard Inventory units have explicit discrete/continuous mappings; nonstandard units require an explicit mapping before a forecast is available. Display forecasts for discrete units round up to whole units, continuous units retain two-decimal precision, and backtest errors use the unrounded two-decimal SES forecast. Current-policy assessment only; suggested order quantity targets one forecast month plus the current reorder point. No historical stockout, lead-time, or holding-cost effects are inferred.';
 
 export function buildDemandForecast(orders: Order[], products: Product[], historyMonths = 12, now = new Date()): DemandForecastReport {
   if (!Number.isInteger(historyMonths) || historyMonths < 1 || historyMonths > 60) throw new Error('historyMonths must be an integer between 1 and 60');
@@ -1024,17 +1025,24 @@ export function buildDemandForecast(orders: Order[], products: Product[], histor
   const reportProducts = products.map((product): DemandForecastProduct => {
     const history = months.map((month) => ({ month, quantity: quantities.get(product.id)?.get(month) ?? 0 }));
     const positiveMonths = history.filter((row) => row.quantity > 0).length;
-    const available = positiveMonths >= 3;
-    const forecastQuantity = available ? simpleExponentialSmoothingForecast(history.map((row) => row.quantity)).forecast : null;
-    const coverage = forecastQuantity !== null && forecastQuantity > 0 ? Math.round(product.stock / forecastQuantity * 30) : null;
-    const recommended = forecastQuantity === null ? null : Math.max(0, Math.ceil(forecastQuantity + product.threshold - product.stock));
+    const enoughHistory = positiveMonths >= 3;
+    const unitKind = resolveForecastUnitKind(product.unit, product.unitKind) ?? undefined;
+    const modelForecast = enoughHistory && unitKind ? simpleExponentialSmoothingForecast(history.map((row) => row.quantity)).forecast : null;
+    const forecastQuantity = modelForecast;
+    const coverage = modelForecast !== null && modelForecast > 0 ? Math.round(product.stock / modelForecast * 30) : null;
+    const recommended = modelForecast === null ? null : unitKind === 'discrete'
+      ? Math.max(0, Math.ceil(modelForecast + product.threshold - product.stock))
+      : roundTwo(Math.max(0, modelForecast + product.threshold - product.stock));
+    const status: DemandForecastProduct['status'] = !enoughHistory ? 'insufficient_history'
+      : !unitKind ? 'unit_classification_required' : 'available';
     const policyAssessment: PolicyAssessment = product.stock <= product.threshold ? 'below_reorder_point'
-      : !available ? 'insufficient_history'
+      : !enoughHistory ? 'insufficient_history'
+      : !unitKind ? 'unit_classification_required'
       : product.stock < (forecastQuantity ?? 0) ? 'below_forecast' : 'adequate';
-    return { productId: product.id, sku: product.sku, name: product.name, category: product.category, unit: product.unit, price: product.price,
+    return { productId: product.id, sku: product.sku, name: product.name, category: product.category, unit: product.unit, unitKind, price: product.price,
       currentStock: product.stock, reorderPoint: product.threshold, history, positiveMonths,
       currentMonthToDateQuantity: currentMonthQuantities.get(product.id) ?? 0, forecastQuantity,
-      status: available ? 'available' : 'insufficient_history', stockCoverageDays: coverage,
+      status, stockCoverageDays: coverage,
       recommendedOrderQuantity: recommended, policyAssessment };
   });
   return {
@@ -1043,6 +1051,7 @@ export function buildDemandForecast(orders: Order[], products: Product[], histor
     products: reportProducts,
     summary: { productCount: products.length, availableForecasts: reportProducts.filter((p) => p.status === 'available').length,
       insufficientHistory: reportProducts.filter((p) => p.status === 'insufficient_history').length,
+      unitClassificationRequired: reportProducts.filter((p) => !p.unitKind).length,
       belowReorderPoint: reportProducts.filter((p) => p.policyAssessment === 'below_reorder_point').length,
       recommendedOrderQuantity: reportProducts.reduce((sum, p) => sum + (p.recommendedOrderQuantity ?? 0), 0) },
   };

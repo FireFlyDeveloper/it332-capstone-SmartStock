@@ -6,6 +6,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { getStandardForecastUnitKind, type ForecastUnitKind } from './unitKind.js';
 import { isDbSyncActive } from '../db/syncState.js';
 import {
   createProductDb,
@@ -78,6 +79,7 @@ export interface Product {
   name: string;
   category: ProductCategory;
   unit: string;
+  unitKind?: ForecastUnitKind;
   stock: number;
   price: number;
   costPrice?: number;
@@ -91,6 +93,7 @@ export interface ProductCreateInput {
   name: string;
   category: ProductCategory;
   unit: string;
+  unitKind?: ForecastUnitKind;
   stock: number;
   price: number;
   costPrice?: number;
@@ -143,6 +146,7 @@ function toRecord(input: ProductCreateInput): Product {
     name: input.name.trim(),
     category: input.category,
     unit: input.unit.trim(),
+    unitKind: input.unitKind ?? getStandardForecastUnitKind(input.unit) ?? undefined,
     stock: input.stock,
     price: input.price,
     costPrice: input.costPrice ?? 0,
@@ -206,6 +210,9 @@ export async function updateProduct(id: string, input: ProductUpdateInput): Prom
     name: input.name === undefined ? current.name : input.name.trim(),
     category: input.category ?? current.category,
     unit: input.unit === undefined ? current.unit : input.unit.trim(),
+    unitKind: input.unitKind ?? ((input.unit !== undefined && input.unit.trim().toLowerCase() !== current.unit.trim().toLowerCase()
+      ? getStandardForecastUnitKind(input.unit)
+      : current.unitKind ?? getStandardForecastUnitKind(current.unit)) ?? undefined),
     stock: input.stock ?? current.stock,
     price: input.price ?? current.price,
     costPrice: input.costPrice ?? current.costPrice ?? 0,

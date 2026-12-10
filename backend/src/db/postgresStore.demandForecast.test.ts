@@ -14,6 +14,7 @@ const forecastRow = (product_id: string, name: string, forecast_quantity: number
   name,
   category: 'glass',
   unit: 'sheet',
+  unit_kind: 'discrete',
   stock: 8,
   threshold: 5,
   price: 125,
@@ -55,10 +56,10 @@ describe('PostgreSQL demand forecast cursor query', () => {
         productId: 'p-1', name: 'Alpha', price: 125, currentStock: 8, reorderPoint: 5,
         history: [{ month: '2025-01', quantity: 2 }, { month: '2025-02', quantity: 0 }, { month: '2025-03', quantity: 4 }, { month: '2025-04', quantity: 1 }],
         currentMonthToDateQuantity: 7,
-        positiveMonths: 3, forecastQuantity: 2, status: 'available', stockCoverageDays: 40,
+        positiveMonths: 3, forecastQuantity: 2, status: 'available', unitKind: 'discrete', stockCoverageDays: 40,
         recommendedOrderQuantity: 0, policyAssessment: 'adequate',
       }],
-      summary: { productCount: 3, availableForecasts: 3, insufficientHistory: 0, belowReorderPoint: 1, recommendedOrderQuantity: 12 },
+      summary: { productCount: 3, availableForecasts: 3, insufficientHistory: 0, unitClassificationRequired: 0, belowReorderPoint: 1, recommendedOrderQuantity: 12 },
       page: { limit: 1, totalCount: 3, hasMore: true, nextCursor: { name: 'Alpha', productId: 'p-1' } },
     });
     const [sql, values] = database.query.mock.calls[0] as [string, unknown[]];
@@ -70,11 +71,40 @@ describe('PostgreSQL demand forecast cursor query', () => {
     expect(sql).toContain('quantity::double precision AS forecast');
     expect(sql).toContain('0.3::double precision * n.quantity + 0.7::double precision * f.forecast');
     expect(sql).toContain('p.unit_price AS price');
+    expect(sql).toContain('p.unit_kind');
+    expect(sql).toContain('unit_kind IS NOT NULL');
+    expect(sql).toContain('COUNT(*) FILTER (WHERE unit_kind IS NULL)::int AS unit_classification_required');
     expect(sql).toContain('current_month_order_lines');
     expect(sql).toContain('o.created_at < $1::timestamptz');
     expect(sql).toContain('ORDER BY name COLLATE "C" ASC, product_id COLLATE "C" ASC');
     expect(sql).toContain('LIMIT $5');
     expect(values).toEqual([now, 4, null, null, 2]);
+  });
+
+  it('reports unmapped catalog units separately and excludes them from forecast rows', async () => {
+    database.query.mockResolvedValue({ rows: [{
+      product_count: 4,
+      available_forecasts: 2,
+      insufficient_history: 1,
+      unit_classification_required: 1,
+      below_reorder_point: 1,
+      recommended_order_quantity: 12,
+      total_count: 2,
+      page_items: [],
+    }] });
+
+    const result = await listDemandForecastPageDb({
+      now: new Date('2025-05-15T12:00:00.000Z'), historyMonths: 4, limit: 10, cursor: null,
+    });
+
+    expect(result?.products).toEqual([]);
+    expect(result?.summary).toMatchObject({
+      productCount: 4, availableForecasts: 2, insufficientHistory: 1, unitClassificationRequired: 1,
+    });
+    const [sql] = database.query.mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain('CASE WHEN positive_months >= 3 AND unit_kind IS NOT NULL THEN forecast_quantity END');
+    expect(sql).toContain("WHEN unit_kind IS NULL THEN 'unit_classification_required'");
+    expect(sql).toContain('WHERE forecast_quantity IS NOT NULL');
   });
 
   it('advances the composite cursor and preserves global summary on the last page', async () => {
@@ -92,7 +122,7 @@ describe('PostgreSQL demand forecast cursor query', () => {
     const result = await listDemandForecastPageDb({ now, historyMonths: 4, limit: 1, cursor: { name: 'Beta', productId: 'p-2' } });
 
     expect(result?.products.map(({ productId }) => productId)).toEqual(['p-3']);
-    expect(result?.summary).toEqual({ productCount: 3, availableForecasts: 3, insufficientHistory: 0, belowReorderPoint: 1, recommendedOrderQuantity: 12 });
+    expect(result?.summary).toEqual({ productCount: 3, availableForecasts: 3, insufficientHistory: 0, unitClassificationRequired: 0, belowReorderPoint: 1, recommendedOrderQuantity: 12 });
     expect(result?.page).toEqual({ limit: 1, totalCount: 3, hasMore: false, nextCursor: null });
     const [, values] = database.query.mock.calls[0] as [string, unknown[]];
     expect(values).toEqual([now, 4, 'Beta', 'p-2', 2]);
@@ -111,7 +141,7 @@ describe('PostgreSQL demand forecast cursor query', () => {
 
     const result = await listDemandForecastPageDb({ now: new Date('2025-05-15T12:00:00.000Z'), historyMonths: 4, limit: 25, cursor: null });
 
-    expect(result?.summary).toEqual({ productCount: 1, availableForecasts: 0, insufficientHistory: 1, belowReorderPoint: 1, recommendedOrderQuantity: 0 });
+    expect(result?.summary).toEqual({ productCount: 1, availableForecasts: 0, insufficientHistory: 1, unitClassificationRequired: 0, belowReorderPoint: 1, recommendedOrderQuantity: 0 });
     expect(result?.page.totalCount).toBe(0);
     const [sql] = database.query.mock.calls[0] as [string, unknown[]];
     expect(sql).toMatch(/CASE WHEN stock <= threshold THEN 'below_reorder_point'\s+WHEN positive_months < 3 THEN 'insufficient_history'/);

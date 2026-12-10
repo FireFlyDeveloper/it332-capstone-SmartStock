@@ -6,6 +6,7 @@
  */
 
 import { isDbSyncActive } from '../db/syncState.js';
+import { isForecastUnitKind, getStandardForecastUnitKind, resolveForecastUnitKind } from './unitKind.js';
 import { listProductsPageDb } from '../db/postgresStore.js';
 import { sendNotificationEvent } from '../notifications/webhook.js';
 import {
@@ -88,6 +89,12 @@ function readStatus(value: unknown, required = true): ServiceResult<ProductStatu
   return { ok: true, data: parsed.data };
 }
 
+function readUnitKind(value: unknown): ServiceResult<'discrete' | 'continuous' | undefined> {
+  if (value === undefined) return { ok: true, data: undefined };
+  if (!isForecastUnitKind(value)) return { ok: false, status: 400, error: 'unitKind must be discrete or continuous' };
+  return { ok: true, data: value };
+}
+
 function parseCreate(body: unknown): ServiceResult<ProductCreateInput> {
   if (typeof body !== 'object' || body === null) return { ok: false, status: 400, error: 'invalid body' };
   const input = body as Record<string, unknown>;
@@ -99,6 +106,8 @@ function parseCreate(body: unknown): ServiceResult<ProductCreateInput> {
   if (!category.ok) return category;
   const unit = readString(input.unit, 'unit');
   if (!unit.ok) return unit;
+  const explicitUnitKind = readUnitKind(input.unitKind);
+  if (!explicitUnitKind.ok) return explicitUnitKind;
   const stock = readNumber(input.stock, 'stock');
   if (!stock.ok) return stock;
   const price = readNumber(input.price, 'price');
@@ -124,6 +133,14 @@ function parseCreate(body: unknown): ServiceResult<ProductCreateInput> {
   ) {
     return { ok: false, status: 400, error: 'missing required product fields' };
   }
+  const standardUnitKind = getStandardForecastUnitKind(unit.data);
+  if (standardUnitKind && explicitUnitKind.data && standardUnitKind !== explicitUnitKind.data) {
+    return { ok: false, status: 400, error: `unit ${unit.data} has a fixed ${standardUnitKind} forecast mapping` };
+  }
+  const resolvedUnitKind = resolveForecastUnitKind(unit.data, explicitUnitKind.data);
+  if (!resolvedUnitKind) {
+    return { ok: false, status: 400, error: 'unitKind is required for nonstandard units; choose discrete or continuous' };
+  }
 
   return {
     ok: true,
@@ -132,6 +149,7 @@ function parseCreate(body: unknown): ServiceResult<ProductCreateInput> {
       name: name.data,
       category: category.data,
       unit: unit.data,
+      unitKind: resolvedUnitKind,
       stock: stock.data,
       price: price.data,
       costPrice: costPrice.data,
@@ -175,6 +193,12 @@ function parseUpdate(body: unknown): ServiceResult<ProductUpdateInput> {
       if (!parsed.ok) return parsed;
       data[field] = parsed.data;
     }
+  }
+
+  if ('unitKind' in input) {
+    const parsed = readUnitKind(input.unitKind);
+    if (!parsed.ok) return parsed;
+    data.unitKind = parsed.data;
   }
 
   if (Object.keys(data).length === 0) return { ok: false, status: 400, error: 'no fields to update' };
@@ -357,6 +381,19 @@ export async function addProductRecord(body: unknown): Promise<ServiceResult<Pro
 export async function editProductRecord(id: string, body: unknown): Promise<ServiceResult<Product>> {
   const parsed = parseUpdate(body);
   if (!parsed.ok) return parsed;
+  const current = findProductById(id);
+  if (!current) return { ok: false, status: 404, error: 'product not found' };
+  const nextUnit = parsed.data.unit ?? current.unit;
+  const explicitUnitKind = parsed.data.unitKind ?? (parsed.data.unit === undefined ? current.unitKind : undefined);
+  const standardUnitKind = getStandardForecastUnitKind(nextUnit);
+  if (standardUnitKind && explicitUnitKind && standardUnitKind !== explicitUnitKind) {
+    return { ok: false, status: 400, error: `unit ${nextUnit} has a fixed ${standardUnitKind} forecast mapping` };
+  }
+  const resolvedUnitKind = resolveForecastUnitKind(nextUnit, explicitUnitKind);
+  if ((parsed.data.unit !== undefined || parsed.data.unitKind !== undefined) && !resolvedUnitKind) {
+    return { ok: false, status: 400, error: 'unitKind is required for nonstandard units; choose discrete or continuous' };
+  }
+  if (resolvedUnitKind) parsed.data.unitKind = resolvedUnitKind;
   try {
     const item = await updateProduct(id, parsed.data);
     return item ? { ok: true, data: item } : { ok: false, status: 404, error: 'product not found' };

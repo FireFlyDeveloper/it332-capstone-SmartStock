@@ -47,7 +47,7 @@ describe('PostgreSQL product cursor query', () => {
     expect(created).toMatchObject({ price: 120, costPrice: 75 });
     const [insertSql, insertValues] = database.query.mock.calls[0] as [string, unknown[]];
     expect(insertSql).toContain('unit_price, cost_price, status');
-    expect(insertValues).toEqual(['cost-product', 'COST-PRODUCT', 'Cost item', 'glass', 'sheet', 4, 2, 120, 75, 'active', null]);
+    expect(insertValues).toEqual(['cost-product', 'COST-PRODUCT', 'Cost item', 'glass', 'sheet', 'discrete', 4, 2, 120, 75, 'active', null]);
 
     const currentRow = { ...createdRow, cost_price: '75' };
     const updatedRow = { ...createdRow, cost_price: '95' };
@@ -55,8 +55,8 @@ describe('PostgreSQL product cursor query', () => {
     const updated = await updateProductDb('cost-product', { costPrice: 95 });
     expect(updated).toMatchObject({ price: 120, costPrice: 95 });
     const [updateSql, updateValues] = database.query.mock.calls[2] as [string, unknown[]];
-    expect(updateSql).toContain('unit_price = $7, cost_price = $8');
-    expect(updateValues).toEqual(['cost-product', 'COST-PRODUCT', 'Cost item', 'glass', 'sheet', 4, 120, 95, 2, 'active', 'clear panel']);
+    expect(updateSql).toContain('unit_price = $8, cost_price = $9');
+    expect(updateValues).toEqual(['cost-product', 'COST-PRODUCT', 'Cost item', 'glass', 'sheet', 'discrete', 4, 120, 95, 2, 'active', 'clear panel']);
   });
 
   it('filters, summarizes and keyset-pages inventory products', async () => {
