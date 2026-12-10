@@ -1,7 +1,7 @@
 # 07 — System verification (verified source slice)
 
 **Verification date:** 2026-12-10
-**Scope:** Dean comments 74–75, public tracking privacy and newly generated order-reference unpredictability, plus comment 91 movement/availability context. This is a verified code slice, not a complete system verification or deployment certification.
+**Scope:** Dean comments 74–75, public tracking privacy and newly generated order-reference unpredictability, comment 91 movement/availability context, and comments 90/122 forecast-history and low-stock policy. This is a verified code slice, not a complete system verification or deployment certification.
 
 ## Comment 74 — Public tracking privacy
 
@@ -27,6 +27,14 @@ The PostgreSQL page query (`backend/src/db/postgresStore.ts:806–873`) now sele
 
 **Interpretation limit:** This adds present-day availability context; it does not reconstruct whether the product was in stock during each historical movement period, nor does it calculate a stockout-adjusted demand rate. Historical availability records and client validation are still required for that stronger claim. No authentic client figures were used to validate this behavior.
 
+## Comments 90 and 122 — Insufficient history with independent low-stock assessment
+
+For each product, the in-memory forecast path requires at least three distinct positive-sales months before calculating SES forecast or recommended order quantity (`backend/src/analytics/analytics.ts:1013–1027`). With fewer months, both forecast and recommendation remain `null`, and the product remains `insufficient_history`; if current stock is at or below its restock point, `policyAssessment` is still `below_reorder_point`. Products above the restock point remain `insufficient_history`, not a zero-demand forecast or a restock recommendation. The report summary counts low-stock products independently of forecast availability (`backend/src/analytics/analytics.ts:1033–1036`).
+
+The PostgreSQL query applies the same precedence and independently aggregates `below_reorder_point` (`backend/src/db/postgresStore.ts:1219–1230`). Regression cases cover insufficient-history products both below and above their restock point, and the SQL assertion checks low-stock policy assessment for sparse history. These are deterministic unit/mocked-query tests; they do not establish a live database or client-data result. The Analytics forecast rows continue to present only forecastable products; this code slice verifies the underlying status and summary contract, not a client-data screenshot or deployed UI behavior.
+
+Locally committed as `d75aa69` (`Keep low-stock status when forecasts lack history`).
+
 ## Verification commands and results
 
 - Backend focused tests: `npx vitest run src/delivery/delivery.test.ts src/orders/orders.test.ts src/orders/reference.test.ts src/db/postgresStore.orders.test.ts src/tracking/tracking.test.ts` — **5 files, 29 tests passed**. The PostgreSQL transaction test uses a mocked client; it verifies the transaction persists the generated opaque reference, not live PostgreSQL deployment behavior.
@@ -39,6 +47,9 @@ The PostgreSQL page query (`backend/src/db/postgresStore.ts:806–873`) now sele
 - Movement availability frontend test: `npm --prefix frontend exec -- vitest run src/pages/analyticsMovementAvailability.test.ts` — **1 file, 1 test passed**.
 - Backend build after the movement change: `npm --prefix backend run build` — **passed**.
 - Frontend build after the movement change: `npm --prefix frontend run build` — **passed**, with the Vite chunk-size warning above 500 kB.
+- Forecast-history/low-stock regression tests: `npm --prefix backend exec -- vitest run src/analytics/analytics.test.ts src/db/postgresStore.demandForecast.test.ts` — **2 files, 47 tests passed**; SQL behavior was verified with a mocked query client, not a live PostgreSQL service.
+- Backend TypeScript build after the forecast-policy change: `npm --prefix backend run build` — **passed**.
+- `git diff --check` and `git diff --cached --check` — **passed** before the forecast-policy commit.
 
 ## Verification boundary
 
