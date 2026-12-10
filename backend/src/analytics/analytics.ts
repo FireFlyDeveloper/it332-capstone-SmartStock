@@ -1017,8 +1017,8 @@ export function buildDemandForecast(orders: Order[], products: Product[], histor
     const forecastQuantity = available ? simpleExponentialSmoothingForecast(history.map((row) => row.quantity)).forecast : null;
     const coverage = forecastQuantity !== null && forecastQuantity > 0 ? Math.round(product.stock / forecastQuantity * 30) : null;
     const recommended = forecastQuantity === null ? null : Math.max(0, Math.ceil(forecastQuantity + product.threshold - product.stock));
-    const policyAssessment: PolicyAssessment = !available ? 'insufficient_history'
-      : product.stock <= product.threshold ? 'below_reorder_point'
+    const policyAssessment: PolicyAssessment = product.stock <= product.threshold ? 'below_reorder_point'
+      : !available ? 'insufficient_history'
       : product.stock < (forecastQuantity ?? 0) ? 'below_forecast' : 'adequate';
     return { productId: product.id, sku: product.sku, name: product.name, category: product.category, unit: product.unit, price: product.price,
       currentStock: product.stock, reorderPoint: product.threshold, history, positiveMonths,

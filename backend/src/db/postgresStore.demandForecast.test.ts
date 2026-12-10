@@ -95,6 +95,26 @@ describe('PostgreSQL demand forecast cursor query', () => {
     expect(values).toEqual([now, 4, 'Beta', 'p-2', 2]);
   });
 
+  it('counts below-restock products even when their forecast history is insufficient', async () => {
+    database.query.mockResolvedValue({ rows: [{
+      product_count: 1,
+      available_forecasts: 0,
+      insufficient_history: 1,
+      below_reorder_point: 1,
+      recommended_order_quantity: 0,
+      total_count: 0,
+      page_items: [],
+    }] });
+
+    const result = await listDemandForecastPageDb({ now: new Date('2025-05-15T12:00:00.000Z'), historyMonths: 4, limit: 25, cursor: null });
+
+    expect(result?.summary).toEqual({ productCount: 1, availableForecasts: 0, insufficientHistory: 1, belowReorderPoint: 1, recommendedOrderQuantity: 0 });
+    expect(result?.page.totalCount).toBe(0);
+    const [sql] = database.query.mock.calls[0] as [string, unknown[]];
+    expect(sql).toMatch(/CASE WHEN stock <= threshold THEN 'below_reorder_point'\s+WHEN positive_months < 3 THEN 'insufficient_history'/);
+    expect(sql).toContain("COUNT(*) FILTER (WHERE policy_assessment = 'below_reorder_point')::int AS below_reorder_point");
+  });
+
   it('loads only aggregate monthly sales for one product without exposing order records', async () => {
     const now = new Date('2026-11-20T08:00:00.000Z');
     database.query.mockResolvedValue({ rows: [{

@@ -1219,8 +1219,8 @@ export async function listDemandForecastPageDb(input: {
         CASE WHEN positive_months >= 3 THEN 'available' ELSE 'insufficient_history' END AS status,
         CASE WHEN positive_months >= 3 AND forecast_quantity > 0 THEN ROUND(stock::numeric / forecast_quantity * 30)::int END AS stock_coverage_days,
         CASE WHEN positive_months >= 3 THEN GREATEST(0, CEIL(forecast_quantity + threshold - stock))::int END AS recommended_order_quantity,
-        CASE WHEN positive_months < 3 THEN 'insufficient_history'
-          WHEN stock <= threshold THEN 'below_reorder_point'
+        CASE WHEN stock <= threshold THEN 'below_reorder_point'
+          WHEN positive_months < 3 THEN 'insufficient_history'
           WHEN stock < forecast_quantity THEN 'below_forecast' ELSE 'adequate' END AS policy_assessment
       FROM product_metrics
     ), totals AS (

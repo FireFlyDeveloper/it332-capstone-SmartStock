@@ -480,11 +480,14 @@ describe('analytics pure functions', () => {
     expect(result.products[0].currentMonthToDateQuantity).toBe(5);
   });
 
-  it('leaves forecasts unknown when fewer than three positive months exist', () => {
-    const product = { id: 'sparse', sku: 'S', name: 'Sparse', category: 'glass' as const, unit: 'sheet', stock: 1, price: 50, threshold: 2, status: 'active' as const };
-    const result = buildDemandForecast([], [product], 12, new Date('2026-07-01T00:00:00.000Z'));
-    expect(result.products[0]).toMatchObject({ positiveMonths: 0, forecastQuantity: null, status: 'insufficient_history', recommendedOrderQuantity: null, policyAssessment: 'insufficient_history' });
+  it('keeps current low-stock status when a product has insufficient forecast history', () => {
+    const lowStockProduct = { id: 'sparse-low', sku: 'SL', name: 'Sparse Low', category: 'glass' as const, unit: 'sheet', stock: 1, price: 50, threshold: 2, status: 'active' as const };
+    const adequateStockProduct = { id: 'sparse-adequate', sku: 'SA', name: 'Sparse Adequate', category: 'glass' as const, unit: 'sheet', stock: 4, price: 50, threshold: 2, status: 'active' as const };
+    const result = buildDemandForecast([], [lowStockProduct, adequateStockProduct], 12, new Date('2026-07-01T00:00:00.000Z'));
+    expect(result.products[0]).toMatchObject({ positiveMonths: 0, forecastQuantity: null, status: 'insufficient_history', recommendedOrderQuantity: null, policyAssessment: 'below_reorder_point' });
+    expect(result.products[1]).toMatchObject({ positiveMonths: 0, forecastQuantity: null, status: 'insufficient_history', recommendedOrderQuantity: null, policyAssessment: 'insufficient_history' });
     expect(result.products[0].history).toHaveLength(12);
+    expect(result.summary).toMatchObject({ productCount: 2, availableForecasts: 0, insufficientHistory: 2, belowReorderPoint: 1, recommendedOrderQuantity: 0 });
   });
 
   it('backtests one-month-ahead SES without using the target month in its own forecast', () => {
