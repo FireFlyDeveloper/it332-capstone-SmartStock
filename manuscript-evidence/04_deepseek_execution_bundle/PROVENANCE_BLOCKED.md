@@ -1,0 +1,9 @@
+# DeepSeek execution evidence is blocked
+
+This directory contains source-level prompt/configuration excerpts and explicit status records only. It does **not** contain a DeepSeek execution bundle. A realistic response cannot be formatted as genuine provider output without an actual request and response; doing so would misrepresent provenance.
+
+The local AI path reads `HERMES_API_KEY`, `HERMES_API_BASE_URL`, and `HERMES_MODEL`; it uses the configured model string and an OpenAI-compatible chat-completions request. The source default model is `smartstockanalytics`. Deployed environment values/provider identity were not verified. The local aggregate payload is also not eligible for client-authentic evidence until the original Glassram source and source-to-record mapping are verified.
+
+`payload_input.json` and `api_response.json` are machine-readable non-capture status records. They contain no business payload or model-generated answer. `system_prompt.txt` is the exact system prompt assembled from current source with the fixed section-key list expanded. `user_prompt.txt` contains source-level instructions only and explicitly omits the runtime-appended JSON payload; it is not an exact captured outbound message.
+
+To replace these status records with valid execution evidence, verify the original source and row mapping, capture an allowlisted aggregate payload from the correct deployed/local database, verify effective endpoint/model/provider configuration without recording secrets, run an authorized live request, retain the raw provider response with secrets/PII excluded, and reconcile every numeric claim against the payload/dashboard.
