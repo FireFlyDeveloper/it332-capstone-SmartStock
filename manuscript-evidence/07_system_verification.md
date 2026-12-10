@@ -1,7 +1,15 @@
 # 07 — System verification (verified source slice)
 
 **Verification date:** 2026-12-10
-**Scope:** Dean comments 74–75, public tracking privacy and newly generated order-reference unpredictability, comment 91 movement/availability context, and comments 90/122 forecast-history and low-stock policy. This is a verified code slice, not a complete system verification or deployment certification.
+**Scope:** Dean comments 35, 42, 74–75, public tracking privacy and newly generated order-reference unpredictability, comment 91 movement/availability context, and comments 90/122 forecast-history and low-stock policy. This is a verified code/evidence slice, not a complete system verification or deployment certification.
+
+## Comment 35 — Candidate database schema export
+
+A schema-only export was captured from the local candidate PostgreSQL database to `manuscript-evidence/exports/smartstock-candidate-schema.sql`; the capture identity, catalog counts, command scope, and verification boundary are documented in `manuscript-evidence/exports/smartstock-candidate-schema-metadata.md`. The read-only catalog query reported 39 tables, 559 columns, 39 primary-key constraints, and 53 foreign-key constraints outside system schemas. The dump contains schema DDL, not table rows, and is not claimed to be the production/Glassram schema. The candidate stack and volume are identified in the metadata file; the separate SmartStock Pipeline database was not queried.
+
+## Comment 42 — Opening stock quantities
+
+No client opening-stock quantities were generated. The only identified database in this inspection is the SmartStock candidate volume, whose present stock balances are not verified as the client's opening baseline. The schema contains stock-movement history fields, but without an authenticated production target and source-to-record provenance, candidate values must not be represented as client opening stock. See `GAPS_AND_LIMITATIONS.md` for the required access/source confirmation.
 
 ## Comment 74 — Public tracking privacy
 
