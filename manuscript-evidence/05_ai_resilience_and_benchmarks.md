@@ -9,6 +9,19 @@
 - On December 10, 2026, current full-suite validation passed: backend `npm test` — **48 test files, 266 tests**; frontend `npm test` — **17 test files, 45 tests**. Both use local source/tests and fixtures; they are not live-provider measurements. The earlier AI-focused backend invocation also ran the complete backend suite at the then-current revision.
 - Backend `npm run build` passed. Frontend `npm run build` passed; Vite emitted the existing advisory that the minified JavaScript chunk is over 500 kB.
 
+## Synthetic in-process application performance (not AI-provider timing)
+
+On December 10, 2026, `npm exec -- vitest run src/analytics/technicalQa.performance.test.ts --reporter=verbose` passed using 10 synthetic fixture products, 12 months of generated orders, 5 warmups, and 40 measured repetitions per operation. These are in-process Hono/in-memory measurements; no external network, PostgreSQL, or AI provider was involved.
+
+| Operation | Min (ms) | Mean (ms) | p95 (ms) | Max (ms) |
+|---|---:|---:|---:|---:|
+| `GET /analytics/orders/summary` | 1.278 | 2.194 | 4.071 | 5.976 |
+| `GET /analytics/demand-forecast/page` | 1.259 | 1.409 | 1.783 | 2.271 |
+| `GET /analytics/demand-forecast/backtest` | 1.629 | 3.684 | 3.526 | 63.652 |
+| `buildDemandForecast` synthetic query | 0.640 | 0.839 | 1.457 | 1.585 |
+
+The backtest mean exceeds its p95 because the sample includes a high maximum; the test asserts no latency threshold. These synthetic results do not represent client-data/database performance or AI-provider response times.
+
 ## Not measured / not claimed
 
-No live DeepSeek/API request was made. There are no measured provider latency, throughput, concurrency, availability, retry, or error-rate results. The successful test suite verifies code paths and mocked behavior only. No benchmark timings were recorded, and no fallback screenshot or live provider-failure screenshot was captured. Client hardware, deployment configuration, and test conditions are unavailable; see `GAPS_AND_LIMITATIONS.md`.
+No live DeepSeek/API request was made. There are no measured provider latency, throughput, concurrency, availability, retry, or error-rate results. The 40-second provider-response criterion cannot be assessed from these in-process tests. The successful test suite verifies code paths and mocked behavior only. No fallback screenshot or live provider-failure screenshot was captured. Client hardware, deployment configuration, and test conditions are unavailable; see `GAPS_AND_LIMITATIONS.md`.
