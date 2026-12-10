@@ -519,6 +519,12 @@ describe('analytics pure functions', () => {
     ], 2, 3, new Date('2026-11-01T00:00:00.000Z'));
     expect(changedTargetOnly.periods[0].forecastQuantity).toBe(result.periods[0].forecastQuantity);
     expect(changedTargetOnly.periods[0].actualQuantity).toBe(999);
+
+    const changedFutureOnly = buildDemandForecastBacktestFromMonthlyHistory('P1', [
+      { month: '2026-06', quantity: 10 }, { month: '2026-07', quantity: 20 }, { month: '2026-08', quantity: 30 },
+      { month: '2026-09', quantity: 50 }, { month: '2026-10', quantity: 999 },
+    ], 2, 3, new Date('2026-11-01T00:00:00.000Z'));
+    expect(changedFutureOnly.periods[0].forecastQuantity).toBe(result.periods[0].forecastQuantity);
   });
 
   it('excludes explicitly simulated records from analytics and dashboard summaries', () => {
@@ -597,6 +603,8 @@ describe('analytics pure functions', () => {
   });
 
   it('forecasts the next quantity using simple exponential smoothing and validates alpha', () => {
+    expect(simpleExponentialSmoothingForecast([10])).toEqual({ alpha: 0.3, forecast: 10 });
+    expect(simpleExponentialSmoothingForecast([10, 20])).toEqual({ alpha: 0.3, forecast: 13 });
     expect(simpleExponentialSmoothingForecast([10, 20, 30], 0.5)).toEqual({ alpha: 0.5, forecast: 22.5 });
     expect(simpleExponentialSmoothingForecast([10, 20, 30])).toEqual({ alpha: 0.3, forecast: 18.1 });
     expect(() => simpleExponentialSmoothingForecast([1, 2, 3], 0)).toThrow('alpha must be greater than 0 and less than or equal to 1');

@@ -951,11 +951,22 @@ export function simpleExponentialSmoothingForecast(quantities: number[], alpha =
   if (!Array.isArray(quantities) || quantities.length === 0) throw new Error('quantities must not be empty');
   if (quantities.some((quantity) => !Number.isFinite(quantity))) throw new Error('quantities must be finite numbers');
 
+  // Deterministic SES initialization: the first one-step forecast is F1 = A1.
   let forecast = quantities[0];
   for (let index = 1; index < quantities.length; index += 1) {
     forecast = alpha * quantities[index] + (1 - alpha) * forecast;
   }
   return { alpha, forecast: roundTwo(forecast) };
+}
+
+const DISCRETE_FORECAST_UNITS = new Set(['pcs', 'pc', 'piece', 'pieces', 'unit', 'units', 'box', 'boxes', 'set', 'sets', 'sheet', 'sheets']);
+
+export function isDiscreteForecastUnit(unit: string): boolean {
+  return DISCRETE_FORECAST_UNITS.has(unit.trim().toLowerCase());
+}
+
+export function roundForecastQuantityForDisplay(value: number, unit: string): number {
+  return Number.isFinite(value) && isDiscreteForecastUnit(unit) ? Math.ceil(value) : value;
 }
 
 export type PolicyAssessment = 'below_reorder_point' | 'below_forecast' | 'adequate' | 'insufficient_history';
@@ -984,7 +995,7 @@ function completeMonthKeys(now: Date, count: number): string[] {
   });
 }
 
-export const DEMAND_FORECAST_ASSUMPTION = 'Current-policy assessment only; suggested order quantity targets one forecast month plus the current reorder point. No historical stockout, lead-time, or holding-cost effects are inferred.';
+export const DEMAND_FORECAST_ASSUMPTION = 'SES initializes F1 = A1 (the first observed quantity) and retains forecasts to two decimal places. Displayed forecasts for discrete units round up to the next whole unit; backtest errors use the two-decimal forecast. Current-policy assessment only; suggested order quantity targets one forecast month plus the current reorder point. No historical stockout, lead-time, or holding-cost effects are inferred.';
 
 export function buildDemandForecast(orders: Order[], products: Product[], historyMonths = 12, now = new Date()): DemandForecastReport {
   if (!Number.isInteger(historyMonths) || historyMonths < 1 || historyMonths > 60) throw new Error('historyMonths must be an integer between 1 and 60');
@@ -1070,6 +1081,7 @@ export function buildDemandForecastBacktestFromMonthlyHistory(
   const targetMonths = completeMonthKeys(now, backtestMonths);
   const periods = targetMonths.map((month): DemandForecastBacktestPeriod => {
     const [year, monthNumber] = month.split('-').map(Number);
+    // The target month and every later month are excluded from this fit window.
     const firstHistoryMonth = new Date(Date.UTC(year, monthNumber - 1 - historyMonths, 1));
     const history = Array.from({ length: historyMonths }, (_, index) => {
       const historyMonth = new Date(Date.UTC(firstHistoryMonth.getUTCFullYear(), firstHistoryMonth.getUTCMonth() + index, 1)).toISOString().slice(0, 7);

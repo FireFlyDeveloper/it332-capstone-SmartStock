@@ -9,6 +9,7 @@ import { listOrders } from '../orders/store.js';
 import { isDbSyncActive } from '../db/syncState.js';
 import { getOrderSummaryReportDb, listPolicyPerformancePageDb } from '../db/postgresStore.js';
 import { getAnnualPurchases, getAnnualPurchasesPage, getSalesTrends, getDemandForecastPage } from '../analytics/service.js';
+import { roundForecastQuantityForDisplay } from '../analytics/analytics.js';
 import { listProducts, readInventoryPolicyHistory, type InventoryPolicyEvent, type Product } from '../inventory/store.js';
 
 function currentUtcYear() {
@@ -213,7 +214,13 @@ export async function buildDemandForecastReport(now = new Date()) {
     historyMonths: firstPage.historyMonths,
     assumption: firstPage.assumption,
     totals: firstPage.summary,
-    rows: products.map((product) => ({ ...product, history: JSON.stringify(product.history) })),
+    rows: products.map((product) => ({
+      ...product,
+      forecastQuantity: product.forecastQuantity === null
+        ? null
+        : roundForecastQuantityForDisplay(product.forecastQuantity, product.unit),
+      history: JSON.stringify(product.history),
+    })),
   };
 }
 

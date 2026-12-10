@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 
 import { formatCurrency } from '../utils/helpers';
+import { isDiscreteForecastUnit } from '../utils/forecastQuantity';
 import { getDateRangeForPreset, type DateRangePreset, type QuickDateRangePreset } from '../utils/dateRange';
 import { formatCalendarMonth, latestConsecutiveCompleteMonths } from '../utils/monthlyTrend';
 import InsightBreakdown from '../components/InsightBreakdown';
@@ -52,7 +53,7 @@ function formatStockCheck(value: DemandForecastProduct['policyAssessment']): str
 }
 
 function isDiscreteUnit(unit: string): boolean {
-  return /^(pcs|unit|units|box|boxes|set|sets|piece|pieces)$/i.test(unit.trim());
+  return isDiscreteForecastUnit(unit);
 }
 
 function formatPlanQuantity(value: number, unit: string): string {

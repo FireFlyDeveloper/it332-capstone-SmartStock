@@ -66,6 +66,9 @@ describe('PostgreSQL demand forecast cursor query', () => {
     expect(sql).toContain("o.order_status = 'delivered'");
     expect(sql).toContain('o.is_simulated = FALSE');
     expect(sql).toContain('WITH RECURSIVE bounds');
+    expect(sql).toContain('WHERE month_number = 1');
+    expect(sql).toContain('quantity::double precision AS forecast');
+    expect(sql).toContain('0.3::double precision * n.quantity + 0.7::double precision * f.forecast');
     expect(sql).toContain('p.unit_price AS price');
     expect(sql).toContain('current_month_order_lines');
     expect(sql).toContain('o.created_at < $1::timestamptz');
@@ -128,6 +131,7 @@ describe('PostgreSQL demand forecast cursor query', () => {
     const [sql, values] = database.query.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain("o.order_status = 'delivered'");
     expect(sql).toContain('o.is_simulated = FALSE');
+    expect(sql).toContain("o.created_at < (bounds.current_month AT TIME ZONE 'UTC')");
     expect(sql).toContain("item.value->>'productId' = $2::text");
     expect(sql).toContain('date_trunc(\'month\', (o.created_at AT TIME ZONE \'UTC\'))');
     expect(sql).not.toContain('customer_name');

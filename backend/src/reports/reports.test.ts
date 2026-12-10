@@ -263,6 +263,9 @@ describe('reports routes', () => {
     expect(report.totals).toMatchObject({ productCount: 3, availableForecasts: 1, insufficientHistory: 2 });
     expect(report.rows).toHaveLength(1);
     expect(report.rows[0]).toMatchObject({ name: 'Forecast Report Glass', status: 'available', positiveMonths: 3 });
+    expect(Number.isInteger(report.rows[0].forecastQuantity)).toBe(true);
+    expect(report.assumption).toContain('F1 = A1');
+    expect(report.assumption).toContain('round up to the next whole unit');
     expect(JSON.parse(report.rows[0].history)).toEqual(expect.arrayContaining([
       { month: '2026-01', quantity: 1 },
       { month: '2026-02', quantity: 2 },
