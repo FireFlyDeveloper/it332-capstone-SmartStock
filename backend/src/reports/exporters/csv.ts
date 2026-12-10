@@ -1,4 +1,5 @@
 import type { ReportDto } from '../service.js';
+import { getReportDisclosure } from './disclosures.js';
 
 function csvCell(value: unknown): string {
   let text = value === null || value === undefined
@@ -21,6 +22,8 @@ export function exportReportCsv(report: ReportDto): Buffer {
   if ('generatedAt' in report) lines.push(['Generated at', report.generatedAt].map(csvCell).join(','));
   if ('method' in report) lines.push(['Method', report.method].map(csvCell).join(','));
   if ('assumption' in report) lines.push(['Assumption', report.assumption].map(csvCell).join(','));
+  const disclosure = getReportDisclosure(report);
+  if (disclosure) lines.push(['Disclaimer', disclosure].map(csvCell).join(','));
   lines.push('', ['Summary metric', 'Value'].map(csvCell).join(','));
   for (const [key, value] of Object.entries(report.totals)) lines.push([key, value].map(csvCell).join(','));
   lines.push('', 'Details');

@@ -7,6 +7,7 @@
 
 import ExcelJS from 'exceljs';
 import type { ReportDto } from '../service.js';
+import { getReportDisclosure } from './disclosures.js';
 
 function titleFor(report: ReportDto): string {
   return report.report
@@ -46,6 +47,8 @@ export async function exportReportXlsx(report: ReportDto): Promise<Buffer> {
       worksheet.addRow(['Assumption', report.assumption]);
     }
   }
+  const disclosure = getReportDisclosure(report);
+  if (disclosure) worksheet.addRow(['Disclaimer', disclosure]);
   worksheet.addRow([]);
   worksheet.addRow(['Totals']);
   for (const [key, value] of Object.entries(report.totals)) {

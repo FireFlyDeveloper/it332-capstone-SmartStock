@@ -5,6 +5,7 @@
  */
 
 import PDFDocument from 'pdfkit';
+import { getReportDisclosure } from './disclosures.js';
 import type { ReportDto } from '../service.js';
 
 export interface PdfTableSection {
@@ -36,9 +37,9 @@ function labelFor(key: string): string {
   const labels: Record<string, string> = {
     totalCost: 'Recorded Cost',
     totalSpend: 'Recorded Spend',
-    unitPrice: 'Listed Price',
-    costPrice: 'Unit Cost',
-    inventoryValue: 'Inventory Value',
+    unitPrice: 'Reference Selling Price',
+    costPrice: 'Reference Cost',
+    inventoryValue: 'Estimated Stock Value',
     grossSales: 'Gross Sales',
     transactionCount: 'Transactions',
     unpricedReceiptCount: 'Unpriced Receipts',
@@ -126,7 +127,10 @@ export function buildPdfTableSections(report: ReportDto): PdfTableSection[] {
         : report.report === 'inventory_evaluation' ? 'Inventory Evaluation'
           : report.report === 'spending' ? 'Spending Breakdown'
             : report.report === 'forecast' ? 'Forecast Details' : 'Report Details';
-    return [detailTable(title, rows)];
+    const tables = [detailTable(title, rows)];
+    const disclosure = getReportDisclosure(report);
+    if (disclosure) tables.push({ title: 'Important Note', columns: ['Disclaimer'], rows: [[disclosure]] });
+    return tables;
   }
 
   const summaryRows = rows.map(({ policyPeriods: _policyPeriods, ...row }) => row);

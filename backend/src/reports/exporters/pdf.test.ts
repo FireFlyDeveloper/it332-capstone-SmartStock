@@ -12,6 +12,12 @@ const purchaseReport = {
   }],
 } satisfies ReportDto;
 
+const inventoryReport = {
+  report: 'inventory_evaluation',
+  totals: { products: 1, totalStock: 2, totalInventoryValue: 150, lowStockCount: 0 },
+  rows: [{ sku: 'GLS-1', name: 'Clear Glass', category: 'glass', stock: 2, unit: 'sheet', unitPrice: 75, inventoryValue: 150, threshold: 1, stockStatus: 'healthy' }],
+} satisfies ReportDto;
+
 const policyReport = {
   report: 'policy_performance',
   trackingStart: '2026-01-01T00:00:00.000Z',
@@ -33,13 +39,25 @@ const policyReport = {
 
 describe('PDF report tables', () => {
   it('formats purchase rows as a labeled table and omits internal product IDs', () => {
-    const [table] = buildPdfTableSections(purchaseReport);
+    const sections = buildPdfTableSections(purchaseReport);
+    const [table] = sections;
+    expect(sections[1].rows[0][0]).toContain('Recorded spend includes only inbound receipts with recorded unit acquisition cost.');
     expect(table.columns).toContain('Product Name');
     expect(table.columns).toContain('Recorded Cost');
     expect(table.columns).not.toContain('Product Id');
     expect(table.rows[0]).toContain('Clear Glass');
     expect(table.rows[0]).toContain('PHP 125.50');
     expect(table.rows[0]).not.toContain('PHP 0.00');
+  });
+
+  it('labels reference-price stock valuation and includes its disclaimer in the PDF sections', async () => {
+    const tables = buildPdfTableSections(inventoryReport);
+    expect(tables[0].columns).toContain('Reference Selling Price');
+    expect(tables[0].columns).toContain('Estimated Stock Value');
+    expect(tables[1].title).toBe('Important Note');
+    expect(tables[1].rows[0][0]).toBe('Monetary values are based on reference selling prices and do not represent actual procurement or acquisition expenditures.');
+    const pdf = await exportReportPdf(inventoryReport);
+    expect(pdf.subarray(0, 4).toString()).toBe('%PDF');
   });
 
   it('places nested policy periods into a separate readable table', () => {
