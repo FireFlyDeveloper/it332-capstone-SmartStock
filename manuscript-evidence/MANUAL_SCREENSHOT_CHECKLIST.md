@@ -2,18 +2,26 @@
 
 ## Captured automatically
 
-- `screenshots/01_login.png` — local production-preview login page at `http://127.0.0.1:4178/login`. The browser reported HTTP 200 for the page, route `/login`, and no captured JavaScript console errors. The image contains only the sign-in form; no credentials were entered.
+- `screenshots/01_login.png` — local preview login page at `http://127.0.0.1:4178/login`; no credentials were entered.
+- `screenshots/02_inventory_reference_labels.png` — authenticated local checkout UI, cropped to the Inventory table header; shows `Reference Cost` and `Reference Selling Price`, with no product rows or values.
+- `screenshots/03_reports_reference_estimate_title.png` — Reports card title `Inventory Value Estimate` only; no amount or report rows.
+- `screenshots/04_reports_disclaimer.png` — complete reference-price disclaimer, cropped without monetary values or business rows.
 
-## Protected routes not captured
+## Capture provenance and limits
 
-Automated authenticated captures were not performed. The saved local QA login is scoped to `http://127.0.0.1:5173`, while this production-preview build ran at `http://127.0.0.1:4178`; the saved entry was not used across that origin mismatch. The other saved login is scoped to the public Vercel origin and was not used against this local build. No authenticated local API/backend pairing was verified. Do not treat these screenshots as live deployment evidence.
+The Inventory and Reports crops were captured from the checked-out frontend at `http://127.0.0.1:5173` using the origin-scoped local QA login from the approved vault. The login and `/auth/me` requests and the read-only `/products` request through Vite returned HTTP 200. Inventory and Reports rendered without captured browser console errors.
 
-When an authorized local QA login is provisioned for the exact candidate origin and the intended API is verified, capture these read-only views using a sanitized QA dataset (no customer PII):
+Vite proxied API requests to `127.0.0.1:3003`. Docker inspection identified the backend as part of the `it332-capstone-smartstock-candidate` Compose project, built from `/root/tmp/smartstock-candidate-rebuild-0ce5844143`, with a separate `smartstock-candidate-postgres-data` database volume. Its source/build identity is not verified against this checkout, and the workbook-to-client provenance is unresolved. These crops prove only the current frontend's labels/disclosure, not authentic client figures, report calculations, deployment state, or candidate-backend parity.
 
-1. `http://127.0.0.1:4178/analytics` — sign in through the approved vault for that exact origin; verify the Analytics page, configured-model label, forecast/SES method and data caveats. The page automatically requests an AI summary, so do not trigger this on a live provider without explicit cost/data authorization. Record only normalized request paths/statuses and console-error counts; do not save customer/order rows in screenshots.
-2. `http://127.0.0.1:4178/inventory` — capture visible reference-selling-price labels/disclaimer and inventory state only with approved sanitized data.
-3. `http://127.0.0.1:4178/reports` — capture report disclosures/export options only with approved sanitized data; do not create client-derived exports until source provenance is verified.
-4. `http://127.0.0.1:4178/daily-sales` — capture the sales-date basis and empty/error state as relevant; do not infer authenticity from a non-simulated flag.
-5. `/tracking/:referenceNumber` — use only a specifically approved QA tracking reference; no valid test reference was supplied, so no reference was guessed or requested.
+The full numeric Reports view and client-derived exports were not saved because the candidate figures' provenance is unverified. The page distinguishes the listed-price `Inventory Value Estimate` from its separate annual section of recorded receipt acquisition costs; do not relabel recorded spend as an estimate. The crops intentionally omit all amounts and rows.
 
-For each capture, verify the final route, wait for SPA data hydration, inspect for secrets/PII before saving, and store PNGs under this directory with section-prefixed filenames. If a route redirects to login or the intended API cannot be verified, leave its capture pending rather than using another environment's credentials or data.
+## Still pending
+
+1. A full annual report screenshot and sample export based on verified authentic client data. Do not generate a client-derived export until the source file and database mapping are verified.
+2. An Analytics screenshot tied to a genuine authorized provider execution. Analytics automatically requests an AI summary; do not trigger or present a Hermes-compatible response as DeepSeek evidence. The configured-model label alone is not provider proof.
+3. A Daily Sales screenshot covering the requested date basis and relevant empty/error state, if needed for the manuscript.
+4. A tracking screenshot only with a specifically approved QA reference; none was supplied, so no reference was guessed or requested.
+5. Full report/UI verification against an API build proven to match this checkout and an approved sanitized QA dataset.
+6. `screenshots/07_movement_availability.png` — route `http://127.0.0.1:5173/analytics`; after confirming the API build matches this checkout and using an approved sanitized QA dataset, capture the Movement by Product table with outbound units, current stock/restock point, availability badge, and movement-speed label visible. Do not substitute candidate or unverified client rows.
+
+For any later capture, verify the final route and wait for SPA hydration. Inspect for credentials, PII, confidential records, and unverified values before saving. Store screenshots under this directory and label candidate-only UI evidence separately from client data and deployment evidence.

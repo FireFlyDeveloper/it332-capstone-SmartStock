@@ -1,7 +1,7 @@
 # 07 — System verification (verified source slice)
 
 **Verification date:** 2026-12-10
-**Scope:** Dean comments 74–75, public tracking privacy and newly generated order-reference unpredictability. This is a verified code slice, not a complete system verification or deployment certification.
+**Scope:** Dean comments 74–75, public tracking privacy and newly generated order-reference unpredictability, plus comment 91 movement/availability context. This is a verified code slice, not a complete system verification or deployment certification.
 
 ## Comment 74 — Public tracking privacy
 
@@ -17,13 +17,28 @@ The public tracking page (`frontend/src/pages/Tracking.tsx:19–33,279–284`) n
 
 Existing references are not rotated: legacy records, seed fixtures, internal imports/tests, and already-issued tracking links may retain older sequential references. No data was mutated to re-key them. The secure-random guarantee in this change applies to newly generated references through the public order-creation path.
 
+Replacing sequential references exposed an implicit ordering dependency: historical list order was effectively lexical by sequence. The in-memory store now returns orders chronologically with stable insertion-order ties (`backend/src/orders/store.ts:103–107`), and PostgreSQL hydration orders records by `created_at, id` (`backend/src/db/postgresStore.ts:43–46`). A delivery integration test caught the regression; the ordering adjustment preserves chronology without using the opaque public token as a sort key.
+
+## Comment 91 — Movement with current availability context
+
+`backend/src/analytics/analytics.ts:425–443,472–514` retains the movement-speed rule based on recorded outbound quantity in the selected period and the configured per-unit cutoff, while adding current on-hand stock, the product restock point, and an availability state to each product row. The states are: `out_of_stock` when current stock is zero or less; `low_stock` when stock is positive and at or below the restock point; otherwise `adequate`. The movement classification itself is not changed by this snapshot.
+
+The PostgreSQL page query (`backend/src/db/postgresStore.ts:806–873`) now selects `products.stock` and `products.threshold` separately from the movement cutoff parameter, and returns those fields through the same API shape used by the in-memory path. The UI (`frontend/src/pages/Analytics.tsx:729,757–770`; response type in `frontend/src/api.ts:398–415`) shows current stock/restock point and current availability beside outbound quantity and movement speed. Its note warns that low current stock may constrain observed movement and that the snapshot is not a historical stockout adjustment. Local implementation and test slice was committed as `f36f9eb` (`Show current availability beside product movement`).
+
+**Interpretation limit:** This adds present-day availability context; it does not reconstruct whether the product was in stock during each historical movement period, nor does it calculate a stockout-adjusted demand rate. Historical availability records and client validation are still required for that stronger claim. No authentic client figures were used to validate this behavior.
+
 ## Verification commands and results
 
-- Backend focused tests: `npx vitest run src/orders/orders.test.ts src/orders/reference.test.ts src/tracking/tracking.test.ts src/db/postgresStore.orders.test.ts` — **4 files, 19 tests passed**. The PostgreSQL transaction test uses a mocked client; it verifies the transaction persists the generated opaque reference, not live PostgreSQL deployment behavior.
-- Backend TypeScript build: `npm run build` — **passed**.
+- Backend focused tests: `npx vitest run src/delivery/delivery.test.ts src/orders/orders.test.ts src/orders/reference.test.ts src/db/postgresStore.orders.test.ts src/tracking/tracking.test.ts` — **5 files, 29 tests passed**. The PostgreSQL transaction test uses a mocked client; it verifies the transaction persists the generated opaque reference, not live PostgreSQL deployment behavior.
+- Backend full suite: `npm test` — **48 files, 264 tests passed** after the ordering fix.
+- Backend TypeScript build: `npm run build` — **passed** after the final source/test changes.
 - Frontend tests: `npm test` — **15 files, 41 tests passed**.
 - Frontend production build: `npm run build` — **passed**, with the existing Vite warning that the minified JavaScript chunk exceeds 500 kB.
-- Whitespace check: `git diff --check` — **passed**.
+- Whitespace check: `git diff --check` — **passed** after the ordering regression fix.
+- Movement availability focused backend tests: `npm --prefix backend exec -- vitest run src/analytics/analytics.test.ts src/db/postgresStore.monthlyMovement.test.ts` — **2 files, 45 tests passed**; mocked PostgreSQL mapping is not a live database integration test.
+- Movement availability frontend test: `npm --prefix frontend exec -- vitest run src/pages/analyticsMovementAvailability.test.ts` — **1 file, 1 test passed**.
+- Backend build after the movement change: `npm --prefix backend run build` — **passed**.
+- Frontend build after the movement change: `npm --prefix frontend run build` — **passed**, with the Vite chunk-size warning above 500 kB.
 
 ## Verification boundary
 
