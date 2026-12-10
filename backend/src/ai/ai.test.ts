@@ -177,6 +177,7 @@ describe('AI insight generation', () => {
     expect(payload.inventory).toHaveProperty('activeLowStockCount');
     expect(payload.forecast).toMatchObject({
       targetPeriod: 'next month', productsWithEstimate: 1, totalProducts: 3, productsWithoutEstimate: 2,
+      productsWithInsufficientHistory: 2, productsRequiringUnitClassification: 0,
       estimatesByUnit: [{ unit: 'sqm', quantity: expect.any(Number) }],
     });
     expect(payload.purchases).toMatchObject({ recordedCost: 0, pricedReceipts: 0, unpricedReceipts: 1 });
@@ -243,6 +244,30 @@ describe('AI insight generation', () => {
     expect(serialized).toContain('AI Glass'); // bounded display label in the requested product ranking
     expectNoPrivacyCanaries(serialized);
     expect(payload).not.toHaveProperty('movement.rows');
+  });
+
+  it('distinguishes insufficient history from missing unit classification in the safe forecast summary', async () => {
+    const customUnitProduct = await createProduct({
+      sku: 'AI-CUSTOM-UNIT', name: 'AI Custom Unit', category: 'accessory', unit: 'carton', stock: 20, price: 1, threshold: 5,
+    });
+    for (const month of ['2026-07', '2026-08', '2026-09']) {
+      const order = createOrder({
+        referenceNumber: `AI-CUSTOM-${month}`, customerName: 'Private Customer', customerPhone: 'canary-phone',
+        deliveryAddress: 'canary-address', deliveryDate: `${month}-10`,
+        items: [{ productId: customUnitProduct.id, name: customUnitProduct.name, quantity: 1, unitPrice: 1 }],
+      });
+      order.createdAt = `${month}-10T00:00:00.000Z`;
+      order.orderStatus = 'delivered';
+    }
+
+    const payload = await buildSafeInsightPayload({}, TEST_NOW);
+    expect(payload.forecast).toMatchObject({
+      totalProducts: 4,
+      productsWithEstimate: 1,
+      productsWithoutEstimate: 3,
+      productsWithInsufficientHistory: 2,
+      productsRequiringUnitClassification: 1,
+    });
   });
 
   it('keeps stock-policy results unavailable when no policy history exists', async () => {
@@ -331,6 +356,7 @@ describe('AI insight generation', () => {
     expect(requestBody.messages[0].content).toContain('Speak plainly to a shop owner');
     expect(requestBody.messages[0].content).toContain('Recorded receipt costs reflect priced receipts only');
     expect(requestBody.messages[0].content).toContain('not a complete acquisition-expenditure total');
+    expect(requestBody.messages[0].content).toContain('missing unit classification is not zero demand');
     expect(requestBody.messages[0].content).toContain('Inventory values based on reference selling prices are estimates');
     expect(requestBody.messages[0].content).toContain('not actual procurement or acquisition expenditures');
     expect(requestBody.messages[0].content).toContain('interpretations object must contain exactly these keys');
@@ -339,11 +365,17 @@ describe('AI insight generation', () => {
     expect(requestBody.messages[1].content).toContain('delivery-date range');
     expect(requestBody.messages[1].content).toContain('occurr');
     expect(requestBody.messages[1].content).toContain('threshold');
+    expect(requestBody.messages[1].content).toContain('Distinguish estimates unavailable for insufficient history');
     for (const key of INSIGHT_SECTION_KEYS) expect(requestBody.messages[1].content).toContain(key);
     const sentPayload = JSON.parse(requestBody.messages[1].content.split('\n').at(-1)!) as SafeInsightPayload;
     expect(sentPayload.movement.classification).toMatchObject({ fromDate: '2026-02-01', toDate: '2026-02-28', threshold: 5 });
     expect(sentPayload.policyPerformance.period).toEqual({ fromDate: null, toDate: null, basis: 'all_tracked_history' });
     expect(sentPayload.policyPerformance.comparisonPairs).toBeGreaterThan(0);
+    expect(sentPayload.forecast).toMatchObject({
+      productsWithoutEstimate: 2,
+      productsWithInsufficientHistory: 2,
+      productsRequiringUnitClassification: 0,
+    });
     expect(requestBody.messages[1].content).toContain('observed, not causal');
     const februaryChart = sentPayload.movement.monthlyWindow.months.find((entry) => entry.month === '2026-02');
     expect(februaryChart?.byUnit).toEqual(expect.arrayContaining([

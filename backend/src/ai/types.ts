@@ -99,6 +99,8 @@ export interface SafeDemandForecast {
   productsWithEstimate: number;
   totalProducts: number;
   productsWithoutEstimate: number;
+  productsWithInsufficientHistory: number;
+  productsRequiringUnitClassification: number;
   estimatesByUnit: Array<{ unit: string; quantity: number }>;
   belowReorderPoint: number;
   recommendedOrderByUnit: Array<{ unit: string; quantity: number }>;

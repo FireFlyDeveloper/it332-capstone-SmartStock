@@ -58,7 +58,7 @@ function summarizeTrend(rows: Array<{ sales: number }>): SafeInsightPayload['sal
 async function buildSafeDemandForecast(now: Date): Promise<SafeInsightPayload['forecast']> {
   const estimatesByUnit = new Map<string, number>();
   const recommendedOrderByUnit = new Map<string, number>();
-  let summary: { productCount: number; availableForecasts: number; insufficientHistory: number } | null = null;
+  let summary: { productCount: number; availableForecasts: number; insufficientHistory: number; unitClassificationRequired: number } | null = null;
   let belowReorderPoint = 0;
   let cursor: { name: string; productId: string } | null = null;
   let pages = 0;
@@ -80,12 +80,14 @@ async function buildSafeDemandForecast(now: Date): Promise<SafeInsightPayload['f
     cursor = report.page.nextCursor;
   }
 
-  const totals = summary ?? { productCount: 0, availableForecasts: 0, insufficientHistory: 0 };
+  const totals = summary ?? { productCount: 0, availableForecasts: 0, insufficientHistory: 0, unitClassificationRequired: 0 };
   return {
     targetPeriod: 'next month',
     productsWithEstimate: totals.availableForecasts,
     totalProducts: totals.productCount,
-    productsWithoutEstimate: totals.insufficientHistory,
+    productsWithoutEstimate: Math.max(0, totals.productCount - totals.availableForecasts),
+    productsWithInsufficientHistory: totals.insufficientHistory,
+    productsRequiringUnitClassification: totals.unitClassificationRequired,
     estimatesByUnit: [...estimatesByUnit.entries()]
       .map(([unit, quantity]) => ({ unit, quantity: roundTwo(quantity) }))
       .sort((left, right) => left.unit.localeCompare(right.unit)).slice(0, MAX_UNIT_GROUPS),
