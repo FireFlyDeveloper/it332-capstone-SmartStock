@@ -60,9 +60,9 @@ The rolling backtest exposes a previous-month-naive forecast (`F_t = A_{t-1}`) p
 ## Verification commands and results
 
 - Backend focused tests: `npx vitest run src/delivery/delivery.test.ts src/orders/orders.test.ts src/orders/reference.test.ts src/db/postgresStore.orders.test.ts src/tracking/tracking.test.ts` — **5 files, 29 tests passed**. The PostgreSQL transaction test uses a mocked client; it verifies the transaction persists the generated opaque reference, not live PostgreSQL deployment behavior.
-- Backend full suite: `npm test` — **48 files, 266 tests passed** in the current working tree.
+- Backend full suite: `npm test` — **49 files, 272 tests passed** in the current working tree on 2026-12-10; other uncommitted working-tree edits were present, so this is not commit-isolated.
 - Backend TypeScript build: `npm run build` — **passed** after the final source/test changes.
-- Frontend tests: `npm test` — **17 files, 49 tests passed** in the current working tree.
+- Frontend tests: `npm test` — **17 files, 51 tests passed** in the current working tree on 2026-12-10; other uncommitted working-tree edits were present, so this is not commit-isolated.
 - Frontend production build: `npm run build` — **passed**, with the existing Vite warning that the minified JavaScript chunk exceeds 500 kB.
 - Whitespace check: `git diff --check` — **passed** after the ordering regression fix.
 - Movement availability focused backend tests: `npm --prefix backend exec -- vitest run src/analytics/analytics.test.ts src/db/postgresStore.monthlyMovement.test.ts` — **2 files, 45 tests passed**; mocked PostgreSQL mapping is not a live database integration test.

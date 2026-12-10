@@ -29,6 +29,6 @@ Important limitation: the migration deliberately does **not** relabel existing r
 - Backend full test suite: 44 files, 254 tests passed after the final simulated-record exclusion edits.
 - Backend TypeScript build: passed after the final code edits.
 - Frontend tests: 13 files, 39 tests passed; frontend production build succeeded with a chunk-size warning.
-- Current full-suite recheck on 2026-12-10: backend `npm test` passed 48 files / 266 tests; frontend `npm test` passed 17 files / 49 tests after adding standard-unit display-policy coverage. Backend and frontend production builds passed; the frontend build retained the >500 kB chunk-size advisory. This recheck validates code/test fixtures, not authentic client provenance, a live PostgreSQL run, or deployment behavior.
+- Current full-suite recheck on 2026-12-10: backend `npm test` passed 49 files / 272 tests; frontend `npm test` passed 17 files / 51 tests after explicit unit-kind classification was added. Other uncommitted working-tree edits were present, so these results are not commit-isolated. Backend and frontend production builds passed; the frontend build retained the >500 kB chunk-size advisory. This recheck validates code/test fixtures, not authentic client provenance, a live PostgreSQL run, or deployment behavior.
 
 See `GAPS_AND_LIMITATIONS.md` for the source records needed to finish the authentic-data analysis.
