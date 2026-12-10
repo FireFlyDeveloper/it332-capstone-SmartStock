@@ -6,7 +6,7 @@
 
 ## Local implementation history
 
-The verified checkout is `/root/tmp/it332-capstone-SmartStock`, branch `feat/analytics-sold-listed-price`. The application/test snapshot most recently validated on December 10, 2026 is commit `b4c8bf7f9ce8a0825609038a4cc6d11a540832d6` (`Test and document AI error-state handling`). Later changes documented in this evidence package are documentation-only; no application code changed after that validated snapshot.
+The verified checkout is `/root/tmp/it332-capstone-SmartStock`, branch `feat/analytics-sold-listed-price`. The most recent application/test snapshot before the current test/evidence-only checkpoint is `b4c8bf7f9ce8a0825609038a4cc6d11a540832d6`; latest HEAD `8601a9fe23d38b7aeec286895c453cdc5514ab02` adds tests and evidence only. No production application code changed in `8601a9f`.
 
 | Commit | Recorded subject | Scope represented by commit subject/history |
 |---|---|---|
@@ -30,6 +30,22 @@ The verified checkout is `/root/tmp/it332-capstone-SmartStock`, branch `feat/ana
 | `abeb772` | Document SmartStock evidence and remaining gaps | Adds evidence index and provenance/limitation documentation. |
 | `233e35c` | Add AI provenance and test evidence bundle | Adds source-level prompt/config excerpts and explicit no-execution status records. |
 | `8eb5c0c` | Document forecast history and low-stock policy | Records the forecast-eligibility and low-stock behavior evidence. |
+| `e08fb68` | Clarify validated SmartStock source snapshot | Reconciles application/test snapshot and later evidence-only commit history. |
+| `8601a9f` | Strengthen SES validation and unit display tests | Adds order/monthly-history backtest parity, PostgreSQL query-window assertions, standard-unit display tests, and supporting evidence; no production logic change. |
+
+## Git-recorded author counts
+
+`git shortlog -sn --all` on December 10, 2026 returned these author-label counts:
+
+| Git author label | Commits |
+|---|---:|
+| Kim Eduard Saludes | 206 |
+| FireFlyDeveloper | 31 |
+| Hazel | 8 |
+| Luraine Villaranda | 8 |
+| Kim | 6 |
+
+These are exact author labels recorded in Git metadata. Similar labels (`Kim` and `Kim Eduard Saludes`) are not merged or assumed to identify the same person. Commit counts do not independently establish individual contribution; approved project contribution records are still required.
 
 These entries are repository commit records, not independent testimony about who performed each activity. Individual contribution attribution for the manuscript should be confirmed by the project team using its approved contribution records.
 
