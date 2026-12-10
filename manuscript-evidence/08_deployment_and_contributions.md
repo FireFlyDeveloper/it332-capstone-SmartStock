@@ -57,7 +57,7 @@ The working tree contained numerous modified, deleted, and untracked files at th
 
 ## Current source-level validation
 
-On December 10, 2026, the current working tree passed the backend full suite (**49 files, 272 tests**) and frontend full suite (**17 files, 51 tests**). Other uncommitted working-tree edits were present, so these results are not commit-isolated. The backend TypeScript build and frontend production build also passed. The frontend build reported the existing advisory for a minified chunk larger than 500 kB. These checks validate local code and test fixtures only; mocked provider/database tests do not establish production behavior, client acceptance, or actual provider response times.
+On December 10, 2026, the current working tree passed the backend full suite (**49 files, 273 tests**) and frontend full suite (**17 files, 51 tests**). Other uncommitted working-tree edits were present, so these results are not commit-isolated. The backend TypeScript build and frontend production build also passed. The frontend build reported the existing advisory for a minified chunk larger than 500 kB. These checks validate local code and test fixtures only; mocked provider/database tests do not establish production behavior, client acceptance, or actual provider response times.
 
 ## Evidence still required
 

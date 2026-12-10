@@ -26,7 +26,7 @@ The chart and rolling baseline/WAPE implementation was committed locally as `d67
 
 ## Verification
 
-- Backend full suite: `npm test` from `backend/` — **49 files, 272 tests passed** (current working tree; includes other uncommitted edits).
+- Backend full suite: `npm test` from `backend/` — **49 files, 273 tests passed** (current working tree; includes other uncommitted edits).
 - Frontend full suite: `npm test` from `frontend/` — **17 files, 51 tests passed** (current working tree).
 - Focused SES/backtest tests: **2 files, 48 tests passed**; order-derived and monthly-history builders match for the same fixture. PostgreSQL query bounds are checked with a mocked client only, not a live database.
 - Backend TypeScript build: `npm run build` from `backend/` — passed.
