@@ -61,6 +61,15 @@ describe('remaining analytics information architecture', () => {
     expect(analytics).not.toContain('aiInsight.confidence');
   });
 
+  it('debounces AI insight refreshes for delivery-date edits only', () => {
+    expect(analytics).toContain('const aiInsightDateRangeRef = useRef({ fromDate, toDate });');
+    expect(analytics).toContain('generateInsightsRef.current = generateInsights;');
+    expect(analytics).toContain('void generateInsightsRef.current();');
+    expect(analytics).toContain('}, 500);');
+    expect(analytics).toContain('return () => window.clearTimeout(timeout);');
+    expect(analytics).toContain('}, [fromDate, toDate]);');
+  });
+
   it('uses a single-product visual forecast-versus-actual chart with an accessible data table', () => {
     expect(forecastEvidence).toContain('<ComposedChart data={chartData}');
     expect(forecastEvidence).toContain('Forecast vs actual sales');

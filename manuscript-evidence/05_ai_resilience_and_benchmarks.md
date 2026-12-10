@@ -6,8 +6,8 @@
 - The model request uses an OpenAI-compatible JSON-schema response format, temperature `0.2`, no tools, and a 120-second timeout (`backend/src/ai/hermes.ts`).
 - Invalid/malformed provider content fails validation and propagates an error rather than synthesizing fallback prose (`backend/src/ai/hermes.ts`, `backend/src/ai/technicalQaFailurePaths.test.ts`, `backend/src/ai/ai.test.ts`).
 - The UI and API now expose the configured model identifier after a successful response (`0f6477f`). That identifier does not prove provider identity.
-- The Analytics panel omits the response confidence field (“How sure”) while retaining it in the API schema for compatibility; a source-contract regression test enforces that display decision per the current Architecture & Specs.
-- On December 10, 2026, current full-suite validation passed: backend `npm test` — **48 test files, 266 tests**; frontend `npm test` — **17 test files, 46 tests**. Both use local source/tests and fixtures; they are not live-provider measurements. The earlier AI-focused backend invocation also ran the complete backend suite at the then-current revision.
+- The Analytics panel omits the response confidence field (“How sure”) while retaining it in the API schema for compatibility; date-bound changes automatically refresh insights after a 500 ms debounce, while threshold-only changes remain stale for manual refresh. Request IDs prevent stale responses from replacing current criteria; source-contract tests cover the display and debounce wiring.
+- On December 10, 2026, current full-suite validation passed: backend `npm test` — **48 test files, 266 tests**; frontend `npm test` — **17 test files, 47 tests**. Both use local source/tests and fixtures; they are not live-provider measurements. The earlier AI-focused backend invocation also ran the complete backend suite at the then-current revision.
 - Backend `npm run build` passed. Frontend `npm run build` passed; Vite emitted the existing advisory that the minified JavaScript chunk is over 500 kB.
 
 ## Synthetic in-process application performance (not AI-provider timing)

@@ -154,6 +154,7 @@ export const Analytics: React.FC = () => {
   const [aiInsightCriteria, setAiInsightCriteria] = useState<{ fromDate: string; toDate: string; threshold: number } | null>(null);
   const aiInsightRequestRef = useRef(0);
   const aiInsightAutoRequestedRef = useRef(false);
+  const aiInsightDateRangeRef = useRef({ fromDate, toDate });
   const aiInsightIsStale = !!aiInsightCriteria && (aiInsightCriteria.fromDate !== fromDate || aiInsightCriteria.toDate !== toDate || aiInsightCriteria.threshold !== Number(movementThreshold));
 
   useEffect(() => {
@@ -349,6 +350,21 @@ export const Analytics: React.FC = () => {
       if (requestId === aiInsightRequestRef.current) setAiInsightLoading(false);
     }
   }, [fromDate, toDate, movementThreshold]);
+
+  const generateInsightsRef = useRef(generateInsights);
+  generateInsightsRef.current = generateInsights;
+
+  useEffect(() => {
+    const previous = aiInsightDateRangeRef.current;
+    const datesChanged = previous.fromDate !== fromDate || previous.toDate !== toDate;
+    aiInsightDateRangeRef.current = { fromDate, toDate };
+    if (!datesChanged || !aiInsightAutoRequestedRef.current) return;
+
+    const timeout = window.setTimeout(() => {
+      void generateInsightsRef.current();
+    }, 500);
+    return () => window.clearTimeout(timeout);
+  }, [fromDate, toDate]);
 
   useEffect(() => {
     if (aiInsightAutoRequestedRef.current) return;
