@@ -422,6 +422,7 @@ export interface MonthlyQuantity {
 }
 
 export type MovementClassification = 'fast_moving' | 'slow_moving';
+export type ItemStockAvailabilityStatus = 'out_of_stock' | 'low_stock' | 'adequate';
 
 export interface MovementClassificationRow extends MonthlyQuantity {
   classification: MovementClassification;
@@ -436,6 +437,9 @@ export interface ItemMovementRow {
   status: Product['status'];
   quantity: number;
   threshold: number;
+  currentStock: number;
+  reorderPoint: number;
+  availabilityStatus: ItemStockAvailabilityStatus;
   classification: MovementClassification;
 }
 
@@ -488,6 +492,9 @@ export function buildItemMovementClassification(
   return products.map((product) => {
     const quantity = quantities.get(product.id) ?? 0;
     const classification: MovementClassification = quantity > 0 && quantity >= threshold ? 'fast_moving' : 'slow_moving';
+    const availabilityStatus: ItemStockAvailabilityStatus = product.stock <= 0
+      ? 'out_of_stock'
+      : product.stock <= product.threshold ? 'low_stock' : 'adequate';
     return {
       productId: product.id,
       name: product.name,
@@ -497,6 +504,9 @@ export function buildItemMovementClassification(
       status: product.status,
       quantity,
       threshold,
+      currentStock: product.stock,
+      reorderPoint: product.threshold,
+      availabilityStatus,
       classification,
     };
   }).sort((left, right) => compareTextCodePoints(left.name, right.name) || compareTextCodePoints(left.productId, right.productId));

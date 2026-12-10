@@ -812,7 +812,8 @@ export async function listItemMovementPageDb(input: {
         AND ($2::timestamptz IS NULL OR occurred_at < $2)
       GROUP BY product_id
     ), product_rows AS MATERIALIZED (
-      SELECT p.id::text AS product_id, p.name, p.sku, p.category, p.unit, p.status, p.threshold,
+      SELECT p.id::text AS product_id, p.name, p.sku, p.category, p.unit, p.status,
+        p.stock AS current_stock, p.threshold AS reorder_point, $3::numeric AS threshold,
         COALESCE(mt.quantity, 0)::numeric AS quantity,
         CASE WHEN COALESCE(mt.quantity, 0) > 0 AND COALESCE(mt.quantity, 0) >= $3
           THEN 'fast_moving' ELSE 'slow_moving' END AS classification
@@ -843,6 +844,7 @@ export async function listItemMovementPageDb(input: {
         'productId', page_rows.product_id, 'name', page_rows.name,
         'sku', page_rows.sku, 'category', page_rows.category, 'unit', page_rows.unit,
         'status', page_rows.status, 'quantity', page_rows.quantity, 'threshold', page_rows.threshold,
+        'currentStock', page_rows.current_stock, 'reorderPoint', page_rows.reorder_point,
         'classification', page_rows.classification
       ) ORDER BY page_rows.name COLLATE "C", page_rows.product_id COLLATE "C"), '[]'::jsonb) FROM page_rows) AS page_rows,
       (SELECT COALESCE(jsonb_agg(jsonb_build_object('unit', unit, 'quantity', quantity) ORDER BY unit COLLATE "C"), '[]'::jsonb) FROM unit_summary) AS outbound_by_unit
@@ -861,7 +863,11 @@ export async function listItemMovementPageDb(input: {
       productId: String(row.productId), name: String(row.name), sku: String(row.sku),
       category: String(row.category) as Product['category'], unit: String(row.unit ?? 'unknown'),
       status: String(row.status) as Product['status'], quantity: Number(row.quantity ?? 0),
-      threshold: Number(row.threshold ?? 0), classification: String(row.classification) as ItemMovementRow['classification'],
+      threshold: Number(row.threshold ?? 0), currentStock: Number(row.currentStock ?? 0),
+      reorderPoint: Number(row.reorderPoint ?? 0),
+      availabilityStatus: Number(row.currentStock ?? 0) <= 0 ? 'out_of_stock'
+        : Number(row.currentStock ?? 0) <= Number(row.reorderPoint ?? 0) ? 'low_stock' : 'adequate',
+      classification: String(row.classification) as ItemMovementRow['classification'],
     } satisfies ItemMovementRow;
   });
   const hasMore = pageRows.length > input.limit;

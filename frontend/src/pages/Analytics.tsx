@@ -1388,7 +1388,7 @@ export const Analytics: React.FC = () => {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <h3 className="text-lg font-bold text-slate-900">Movement by Product</h3>
-              <p className="mt-1 max-w-3xl text-xs text-slate-500">Classifies each product’s stock sent out during one UTC calendar month. Products with no recorded movement are slow-moving; the cutoff is applied in each product’s own unit. Switch to the Analytics date range for a custom comparison period.</p>
+              <p className="mt-1 max-w-3xl text-xs text-slate-500">Movement speed uses recorded outbound units in the selected period, with the cutoff applied in each product’s own unit. Current stock and restock point are shown alongside it: low current stock can constrain observed movement, so low movement alone should not be treated as low demand. This is a current snapshot; historical stockout periods are not inferred.</p>
             </div>
             <div className="flex flex-wrap items-end gap-3">
               <label className="text-xs font-semibold text-slate-600">Classification period
@@ -1415,19 +1415,21 @@ export const Analytics: React.FC = () => {
           {movementLoading && <p role="status" className="py-6 text-center text-sm text-slate-500">Loading product movement…</p>}
           {movementError && <div role="alert" className="py-4 text-center text-sm text-rose-700"><p>{movementError}</p><button type="button" onClick={() => setMovementRetry((current) => current + 1)} className="mt-2 font-semibold text-indigo-600">Retry</button></div>}
           {!movementLoading && !movementError && movementRows.length === 0 && <p className="py-6 text-center text-sm text-slate-500">No products are available for this report.</p>}
-          {movementRows.length > 0 && <div ref={movementScrollerRef} className="max-h-96 overflow-auto rounded-xl border border-slate-100"><div className="overflow-x-auto"><table className="w-full text-left">
-            <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase text-slate-500 shadow-sm"><tr><th className="px-4 py-3">Product</th><th className="px-4 py-3">Category</th><th className="px-4 py-3">Product status</th><th className="px-4 py-3 text-right">Units sent out</th><th className="px-4 py-3">Movement speed</th></tr></thead>
+          {movementRows.length > 0 && <div ref={movementScrollerRef} className="max-h-96 overflow-auto rounded-xl border border-slate-100"><div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left">
+            <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase text-slate-500 shadow-sm"><tr><th className="px-4 py-3">Product</th><th className="px-4 py-3">Category</th><th className="px-4 py-3">Product status</th><th className="px-4 py-3 text-right">Units sent out</th><th className="px-4 py-3 text-right">Current stock / restock point</th><th className="px-4 py-3">Current availability</th><th className="px-4 py-3">Movement speed</th></tr></thead>
             <tbody className="divide-y divide-slate-100">{movementRows.map((row) => <tr key={row.productId}>
               <td className="px-4 py-3 text-sm font-semibold text-slate-800">{row.name}<span className="block text-xs font-normal text-slate-500">Code: {row.sku}</span></td>
               <td className="px-4 py-3 text-sm capitalize">{row.category}</td>
               <td className="px-4 py-3 text-sm capitalize">{row.status}</td>
               <td className="px-4 py-3 text-right text-sm">{row.quantity} {row.unit}</td>
+              <td className="px-4 py-3 text-right text-sm text-slate-700">{row.currentStock} / {row.reorderPoint} {row.unit}</td>
+              <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${row.availabilityStatus === 'out_of_stock' ? 'bg-rose-100 text-rose-700' : row.availabilityStatus === 'low_stock' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}`}>{row.availabilityStatus === 'out_of_stock' ? 'Out of stock now' : row.availabilityStatus === 'low_stock' ? 'At/below restock point now' : 'Above restock point now'}</span></td>
               <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${row.classification === 'fast_moving' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>{row.classification.replaceAll('_', ' ')}</span></td>
             </tr>)}</tbody>
           </table></div>
           {movementPage?.hasMore && <div ref={movementSentinelRef} role="status" className="py-3 text-center text-xs text-slate-400">More products are available below.</div>}
           </div>}
-          {movementPage && <p className="text-xs text-slate-500">Showing {movementRows.length} of {movementPage.totalCount} products for {movementPeriodLabel}; stock movement uses its recorded UTC date, and fast-moving means {describeFastMovingCutoff(Number(movementThreshold))}.</p>}
+          {movementPage && <p className="text-xs text-slate-500">Showing {movementRows.length} of {movementPage.totalCount} products for {movementPeriodLabel}; stock movement uses its recorded UTC date, and fast-moving means {describeFastMovingCutoff(Number(movementThreshold))}. Current availability is not a historical stockout adjustment.</p>}
           {movementPage?.hasMore && typeof IntersectionObserver === 'undefined' && <div className="flex justify-center py-3"><button type="button" onClick={() => void loadMoreMovement()} disabled={movementLoadingMore} className="rounded-lg border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50">{movementLoadingMore ? 'Loading…' : 'Load more products'}</button></div>}
           {movementLoadingMore && <p role="status" className="py-2 text-center text-xs text-slate-400">Loading more products…</p>}
           {movementLoadMoreError && <div role="alert" className="text-center text-sm text-rose-700"><p>{movementLoadMoreError}</p><button type="button" onClick={() => void loadMoreMovement()} className="mt-2 font-semibold text-indigo-600">Retry</button></div>}

@@ -355,8 +355,8 @@ describe('analytics pure functions', () => {
   it('classifies product movement within an inclusive UTC date range, includes zero-activity items, and ignores inbound receipts', () => {
     const products = [
       { id: 'P1', sku: 'S-1', name: 'Glass', category: 'glass' as const, unit: 'sheet', stock: 10, price: 100, threshold: 2, status: 'active' as const },
-      { id: 'P2', sku: 'S-2', name: 'Aluminum', category: 'aluminum' as const, unit: 'length', stock: 10, price: 100, threshold: 2, status: 'active' as const },
-      { id: 'P3', sku: 'S-3', name: 'Unused', category: 'glass' as const, unit: 'sheet', stock: 10, price: 100, threshold: 2, status: 'discontinued' as const },
+      { id: 'P2', sku: 'S-2', name: 'Aluminum', category: 'aluminum' as const, unit: 'length', stock: 2, price: 100, threshold: 2, status: 'active' as const },
+      { id: 'P3', sku: 'S-3', name: 'Unused', category: 'glass' as const, unit: 'sheet', stock: 0, price: 100, threshold: 2, status: 'discontinued' as const },
     ];
     const movements = [
       { id: 'M1', productId: 'P1', type: 'outbound' as const, quantity: 6, referenceNo: 'SO-1', occurredAt: '2026-03-01T00:30:00+02:00', createdBy: 'test' },
@@ -366,9 +366,9 @@ describe('analytics pure functions', () => {
     ];
 
     expect(buildItemMovementClassification(movements, products, '2026-02-10', '2026-02-28', 5)).toEqual([
-      { productId: 'P2', name: 'Aluminum', sku: 'S-2', category: 'aluminum', unit: 'length', status: 'active', quantity: 0, threshold: 5, classification: 'slow_moving' },
-      { productId: 'P1', name: 'Glass', sku: 'S-1', category: 'glass', unit: 'sheet', status: 'active', quantity: 7, threshold: 5, classification: 'fast_moving' },
-      { productId: 'P3', name: 'Unused', sku: 'S-3', category: 'glass', unit: 'sheet', status: 'discontinued', quantity: 0, threshold: 5, classification: 'slow_moving' },
+      { productId: 'P2', name: 'Aluminum', sku: 'S-2', category: 'aluminum', unit: 'length', status: 'active', quantity: 0, threshold: 5, currentStock: 2, reorderPoint: 2, availabilityStatus: 'low_stock', classification: 'slow_moving' },
+      { productId: 'P1', name: 'Glass', sku: 'S-1', category: 'glass', unit: 'sheet', status: 'active', quantity: 7, threshold: 5, currentStock: 10, reorderPoint: 2, availabilityStatus: 'adequate', classification: 'fast_moving' },
+      { productId: 'P3', name: 'Unused', sku: 'S-3', category: 'glass', unit: 'sheet', status: 'discontinued', quantity: 0, threshold: 5, currentStock: 0, reorderPoint: 2, availabilityStatus: 'out_of_stock', classification: 'slow_moving' },
     ]);
   });
 
@@ -421,9 +421,9 @@ describe('analytics pure functions', () => {
 
   it('paginates product movement with full-set classification totals', () => {
     const rows = [
-      { productId: 'P1', name: 'Alpha', sku: 'A', category: 'glass' as const, unit: 'sheet', status: 'active' as const, quantity: 8, threshold: 5, classification: 'fast_moving' as const },
-      { productId: 'P2', name: 'Beta', sku: 'B', category: 'aluminum' as const, unit: 'length', status: 'active' as const, quantity: 0, threshold: 5, classification: 'slow_moving' as const },
-      { productId: 'P3', name: 'Gamma', sku: 'C', category: 'glass' as const, unit: 'sheet', status: 'active' as const, quantity: 2, threshold: 5, classification: 'slow_moving' as const },
+      { productId: 'P1', name: 'Alpha', sku: 'A', category: 'glass' as const, unit: 'sheet', status: 'active' as const, quantity: 8, threshold: 5, currentStock: 8, reorderPoint: 5, availabilityStatus: 'adequate' as const, classification: 'fast_moving' as const },
+      { productId: 'P2', name: 'Beta', sku: 'B', category: 'aluminum' as const, unit: 'length', status: 'active' as const, quantity: 0, threshold: 5, currentStock: 0, reorderPoint: 5, availabilityStatus: 'out_of_stock' as const, classification: 'slow_moving' as const },
+      { productId: 'P3', name: 'Gamma', sku: 'C', category: 'glass' as const, unit: 'sheet', status: 'active' as const, quantity: 2, threshold: 5, currentStock: 2, reorderPoint: 5, availabilityStatus: 'low_stock' as const, classification: 'slow_moving' as const },
     ];
     const first = paginateItemMovement(rows, 2, null);
     expect(first.rows.map((row) => row.productId)).toEqual(['P1', 'P2']);

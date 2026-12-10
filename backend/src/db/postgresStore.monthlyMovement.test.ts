@@ -54,14 +54,14 @@ describe('PostgreSQL monthly stock movement queries', () => {
       fast_moving_count: 1,
       slow_moving_count: 1,
       page_rows: [
-        { productId: 'P1', name: 'Alpha', sku: 'A', category: 'glass', unit: 'sqm', status: 'active', quantity: 7, threshold: 5, classification: 'fast_moving' },
-        { productId: 'P2', name: 'Beta', sku: 'B', category: 'aluminum', unit: 'pcs', status: 'active', quantity: 0, threshold: 5, classification: 'slow_moving' },
+        { productId: 'P1', name: 'Alpha', sku: 'A', category: 'glass', unit: 'sqm', status: 'active', quantity: 7, threshold: 5, currentStock: 0, reorderPoint: 3, classification: 'fast_moving' },
+        { productId: 'P2', name: 'Beta', sku: 'B', category: 'aluminum', unit: 'pcs', status: 'active', quantity: 0, threshold: 5, currentStock: 2, reorderPoint: 5, classification: 'slow_moving' },
       ],
       outbound_by_unit: [{ unit: 'pcs', quantity: 3 }, { unit: 'sqm', quantity: 7 }],
     }] });
 
     await expect(listItemMovementPageDb({ startAt, endAt, threshold: 5, limit: 1, cursor: null })).resolves.toEqual({
-      rows: [{ productId: 'P1', name: 'Alpha', sku: 'A', category: 'glass', unit: 'sqm', status: 'active', quantity: 7, threshold: 5, classification: 'fast_moving' }],
+      rows: [{ productId: 'P1', name: 'Alpha', sku: 'A', category: 'glass', unit: 'sqm', status: 'active', quantity: 7, threshold: 5, currentStock: 0, reorderPoint: 3, availabilityStatus: 'out_of_stock', classification: 'fast_moving' }],
       summary: { productCount: 2, fastMovingCount: 1, slowMovingCount: 1, outboundByUnit: [{ unit: 'pcs', quantity: 3 }, { unit: 'sqm', quantity: 7 }] },
       page: { limit: 1, totalCount: 2, hasMore: true, nextCursor: { name: 'Alpha', productId: 'P1' } },
     });
@@ -70,6 +70,8 @@ describe('PostgreSQL monthly stock movement queries', () => {
     expect(sql).toContain('occurred_at >= $1');
     expect(sql).toContain('occurred_at < $2');
     expect(sql).toContain('p.deleted_at IS NULL');
+    expect(sql).toContain('p.stock AS current_stock');
+    expect(sql).toContain('p.threshold AS reorder_point');
     expect(sql).toContain('ORDER BY name COLLATE "C", product_id COLLATE "C"');
     expect(sql).toContain('LIMIT $4');
     expect(values).toEqual([startAt, endAt, 5, 2, null, null]);

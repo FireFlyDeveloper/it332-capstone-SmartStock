@@ -362,6 +362,9 @@ export interface AnalyticsItemMovement {
   status: Product['status']
   quantity: number
   threshold: number
+  currentStock: number
+  reorderPoint: number
+  availabilityStatus: 'out_of_stock' | 'low_stock' | 'adequate'
   classification: 'fast_moving' | 'slow_moving'
 }
 
