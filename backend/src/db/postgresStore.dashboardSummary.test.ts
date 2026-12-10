@@ -42,7 +42,7 @@ describe('PostgreSQL Dashboard order summary query', () => {
     });
 
     const [sql] = database.query.mock.calls[0] as [string];
-    expect(sql).toContain('FROM orders WHERE deleted_at IS NULL GROUP BY order_status');
+    expect(sql).toContain('FROM orders WHERE deleted_at IS NULL AND is_simulated = FALSE GROUP BY order_status');
     expect(sql).toContain("o.order_status <> 'cancelled'");
     expect(sql).toContain('jsonb_array_elements(COALESCE(o.items');
     expect(sql).toContain('ORDER BY it.quantity DESC, it.product_id COLLATE "C" ASC');

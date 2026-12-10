@@ -892,6 +892,7 @@ function rowToOrder(row: Record<string, unknown>): Order {
   const rawItems = typeof row.items === 'string' ? JSON.parse(row.items) : row.items || [];
   return {
     id: String(row.id),
+    isSimulated: row.is_simulated === true,
     referenceNumber: String(row.order_no ?? row.referenceNumber),
     customerName: String(row.customer_name ?? row.customerName),
     customerPhone: String(row.customer_phone ?? row.customerPhone ?? ''),
@@ -1116,6 +1117,7 @@ export interface DemandForecastDbPage {
     reorderPoint: number;
     history: Array<{ month: string; quantity: number }>;
     positiveMonths: number;
+    currentMonthToDateQuantity: number;
     forecastQuantity: number | null;
     status: 'available' | 'insufficient_history';
     stockCoverageDays: number | null;
@@ -1159,15 +1161,27 @@ export async function listDemandForecastPageDb(input: {
       FROM orders o
       CROSS JOIN LATERAL jsonb_array_elements(COALESCE(o.items, '[]'::jsonb)) AS item(value)
       CROSS JOIN bounds
-      WHERE o.deleted_at IS NULL AND o.order_status = 'delivered'
+      WHERE o.deleted_at IS NULL AND o.is_simulated = FALSE AND o.order_status = 'delivered'
         AND o.created_at >= (bounds.start_month AT TIME ZONE 'UTC')
         AND o.created_at < (bounds.current_month AT TIME ZONE 'UTC')
       GROUP BY item.value->>'productId', date_trunc('month', (o.created_at AT TIME ZONE 'UTC'))::date
+    ), current_month_order_lines AS (
+      SELECT item.value->>'productId' AS product_id,
+        SUM((item.value->>'quantity')::numeric)::double precision AS quantity
+      FROM orders o
+      CROSS JOIN LATERAL jsonb_array_elements(COALESCE(o.items, '[]'::jsonb)) AS item(value)
+      CROSS JOIN bounds
+      WHERE o.deleted_at IS NULL AND o.is_simulated = FALSE AND o.order_status = 'delivered'
+        AND o.created_at >= (bounds.current_month AT TIME ZONE 'UTC')
+        AND o.created_at < $1::timestamptz
+      GROUP BY item.value->>'productId'
     ), product_months AS (
       SELECT p.id::text AS product_id, p.sku, p.name, COALESCE(NULLIF(p.category, ''), 'glass') AS category, p.unit, p.stock, p.threshold, p.unit_price AS price,
-        m.month, COALESCE(ol.quantity, 0)::double precision AS quantity
+        m.month, COALESCE(ol.quantity, 0)::double precision AS quantity,
+        COALESCE(mtd.quantity, 0)::double precision AS current_month_to_date_quantity
       FROM products p CROSS JOIN months m
       LEFT JOIN order_lines ol ON ol.product_id = p.id::text AND ol.month = m.month
+      LEFT JOIN current_month_order_lines mtd ON mtd.product_id = p.id::text
       WHERE p.deleted_at IS NULL
     ), numbered AS (
       SELECT *, ROW_NUMBER() OVER (PARTITION BY product_id ORDER BY month)::int AS month_number
@@ -1188,11 +1202,12 @@ export async function listDemandForecastPageDb(input: {
       SELECT n.product_id, n.sku, n.name, n.category, n.unit, n.stock, n.threshold, n.price,
         jsonb_agg(jsonb_build_object('month', to_char(n.month, 'YYYY-MM'), 'quantity', n.quantity) ORDER BY n.month) AS history,
         COUNT(*) FILTER (WHERE n.quantity > 0)::int AS positive_months,
+        n.current_month_to_date_quantity,
         f.forecast_quantity
       FROM numbered n JOIN forecast_values f ON f.product_id = n.product_id
-      GROUP BY n.product_id, n.sku, n.name, n.category, n.unit, n.stock, n.threshold, n.price, f.forecast_quantity
+      GROUP BY n.product_id, n.sku, n.name, n.category, n.unit, n.stock, n.threshold, n.price, n.current_month_to_date_quantity, f.forecast_quantity
     ), report_rows AS (
-      SELECT product_id, sku, name, category, unit, stock, threshold, price, history, positive_months,
+      SELECT product_id, sku, name, category, unit, stock, threshold, price, history, positive_months, current_month_to_date_quantity,
         CASE WHEN positive_months >= 3 THEN forecast_quantity END AS forecast_quantity,
         CASE WHEN positive_months >= 3 THEN 'available' ELSE 'insufficient_history' END AS status,
         CASE WHEN positive_months >= 3 AND forecast_quantity > 0 THEN ROUND(stock::numeric / forecast_quantity * 30)::int END AS stock_coverage_days,
@@ -1233,6 +1248,7 @@ export async function listDemandForecastPageDb(input: {
       currentStock: Number(row.stock ?? 0), reorderPoint: Number(row.threshold ?? 0),
       history: history.map((entry) => ({ month: String(entry.month), quantity: Number(entry.quantity ?? 0) })),
       positiveMonths: Number(row.positive_months ?? 0),
+      currentMonthToDateQuantity: Number(row.current_month_to_date_quantity ?? 0),
       forecastQuantity: row.forecast_quantity == null ? null : Number(row.forecast_quantity),
       status: String(row.status) as 'available' | 'insufficient_history',
       stockCoverageDays: row.stock_coverage_days == null ? null : Number(row.stock_coverage_days),
@@ -1281,7 +1297,7 @@ export async function listDemandForecastMonthlyHistoryDb(input: {
       FROM orders o
       CROSS JOIN LATERAL jsonb_array_elements(COALESCE(o.items, '[]'::jsonb)) AS item(value)
       CROSS JOIN bounds
-      WHERE o.deleted_at IS NULL AND o.order_status = 'delivered'
+      WHERE o.deleted_at IS NULL AND o.is_simulated = FALSE AND o.order_status = 'delivered'
         AND item.value->>'productId' = $2::text
         AND o.created_at >= (bounds.start_month AT TIME ZONE 'UTC')
         AND o.created_at < (bounds.current_month AT TIME ZONE 'UTC')
@@ -1464,7 +1480,7 @@ export async function getAnalyticsOrderSummaryDb(fromDate?: string, toDate?: str
     WITH filtered_orders AS MATERIALIZED (
       SELECT id, order_no, delivery_date, order_status, total_amount, items
       FROM orders o
-      WHERE o.deleted_at IS NULL
+      WHERE o.deleted_at IS NULL AND o.is_simulated = FALSE
         AND ($1::date IS NULL OR o.delivery_date >= $1::date)
         AND ($2::date IS NULL OR o.delivery_date <= $2::date)
     ), all_item_quantities AS (
@@ -1472,7 +1488,7 @@ export async function getAnalyticsOrderSummaryDb(fromDate?: string, toDate?: str
         SUM((item.value->>'quantity')::numeric)::double precision AS units_ordered
       FROM orders o
       CROSS JOIN LATERAL jsonb_array_elements(COALESCE(o.items, '[]'::jsonb)) AS item(value)
-      WHERE o.deleted_at IS NULL AND o.order_status <> 'cancelled'
+      WHERE o.deleted_at IS NULL AND o.is_simulated = FALSE AND o.order_status <> 'cancelled'
       GROUP BY item.value->>'productId'
     ), range_item_quantities AS (
       SELECT item.value->>'productId' AS product_id,
@@ -1546,7 +1562,7 @@ export async function getAnalyticsOrderSummaryDb(fromDate?: string, toDate?: str
       LEFT JOIN monthly_base m ON m.month = gs.month::date
     ), ranking_source AS (
       SELECT 'allTime'::text AS scope, o.items FROM orders o
-      WHERE o.deleted_at IS NULL AND o.order_status <> 'cancelled'
+      WHERE o.deleted_at IS NULL AND o.is_simulated = FALSE AND o.order_status <> 'cancelled'
       UNION ALL
       SELECT 'selectedRange'::text AS scope, o.items FROM filtered_orders o WHERE o.order_status <> 'cancelled'
     ), ranking_products AS (
@@ -1792,7 +1808,7 @@ export async function listMonthlySalesTrendDb(range: '6M' | '1Y' | 'ALL' | undef
         COUNT(*) FILTER (WHERE o.order_status <> 'cancelled')::int AS non_cancelled_transaction_count,
         ROUND(COALESCE(SUM(o.total_amount) FILTER (WHERE o.order_status <> 'cancelled'), 0)::numeric, 2)::double precision AS gross_order_value
       FROM orders o CROSS JOIN bounds b
-      WHERE o.deleted_at IS NULL AND (b.range IS NULL OR (
+      WHERE o.deleted_at IS NULL AND o.is_simulated = FALSE AND (b.range IS NULL OR (
         o.created_at < ((b.current_month + INTERVAL '1 month')::timestamp AT TIME ZONE 'UTC')
         AND (b.range = 'ALL' OR o.created_at >= (b.first_month::timestamp AT TIME ZONE 'UTC'))
       ))
@@ -1801,7 +1817,7 @@ export async function listMonthlySalesTrendDb(range: '6M' | '1Y' | 'ALL' | undef
       SELECT date_trunc('month', o.delivery_date::timestamp)::date AS month,
         ROUND(COALESCE(SUM(o.total_amount), 0)::numeric, 2)::double precision AS gross_sales
       FROM orders o CROSS JOIN bounds b
-      WHERE o.deleted_at IS NULL AND o.order_status = 'delivered'
+      WHERE o.deleted_at IS NULL AND o.is_simulated = FALSE AND o.order_status = 'delivered'
         AND (b.range IS NULL OR (
           o.delivery_date < (b.current_month + INTERVAL '1 month')::date
           AND (b.range = 'ALL' OR o.delivery_date >= b.first_month)
@@ -1861,7 +1877,7 @@ export async function getOrderSummaryReportDb(fromDate?: string, toDate?: string
     WITH filtered_orders AS MATERIALIZED (
       SELECT order_status, payment_status, total_amount
       FROM orders
-      WHERE deleted_at IS NULL
+      WHERE deleted_at IS NULL AND is_simulated = FALSE
         AND ($1::date IS NULL OR delivery_date >= $1::date)
         AND ($2::date IS NULL OR delivery_date <= $2::date)
     )
@@ -1918,14 +1934,14 @@ export async function getDashboardOrderSummaryDb(): Promise<DashboardOrderSummar
   const { rows } = await pool.query(`
     WITH status_counts AS (
       SELECT order_status AS status, COUNT(*)::int AS count
-      FROM orders WHERE deleted_at IS NULL GROUP BY order_status
+      FROM orders WHERE deleted_at IS NULL AND is_simulated = FALSE GROUP BY order_status
     ), item_totals AS (
       SELECT item.value->>'productId' AS product_id,
         (ARRAY_AGG(item.value->>'name' ORDER BY o.order_no COLLATE "C"))[1] AS name,
         SUM((item.value->>'quantity')::numeric)::double precision AS quantity
       FROM orders o
       CROSS JOIN LATERAL jsonb_array_elements(COALESCE(o.items, '[]'::jsonb)) AS item(value)
-      WHERE o.deleted_at IS NULL AND o.order_status <> 'cancelled'
+      WHERE o.deleted_at IS NULL AND o.is_simulated = FALSE AND o.order_status <> 'cancelled'
       GROUP BY item.value->>'productId'
     ), top_items AS (
       SELECT it.product_id, it.name, p.category, p.unit, it.quantity
@@ -1935,7 +1951,7 @@ export async function getDashboardOrderSummaryDb(): Promise<DashboardOrderSummar
       LIMIT 4
     )
     SELECT
-      (SELECT COUNT(*) FILTER (WHERE order_status NOT IN ('delivered', 'cancelled'))::int FROM orders WHERE deleted_at IS NULL) AS active_order_count,
+      (SELECT COUNT(*) FILTER (WHERE order_status NOT IN ('delivered', 'cancelled'))::int FROM orders WHERE deleted_at IS NULL AND is_simulated = FALSE) AS active_order_count,
       COALESCE((SELECT jsonb_agg(jsonb_build_object('status', status, 'count', count) ORDER BY status COLLATE "C") FROM status_counts), '[]'::jsonb) AS order_status_counts,
       COALESCE((SELECT jsonb_agg(jsonb_build_object('productId', product_id, 'name', name, 'category', category, 'unit', unit, 'quantity', quantity) ORDER BY quantity DESC, product_id COLLATE "C") FROM top_items), '[]'::jsonb) AS top_items
   `);
@@ -2055,7 +2071,7 @@ export async function listDailySalesPageDb(input: {
   const { rows } = await pool.query(`
     WITH daily_orders AS MATERIALIZED (
       SELECT * FROM orders
-      WHERE deleted_at IS NULL
+      WHERE deleted_at IS NULL AND is_simulated = FALSE
         AND created_at >= $1::timestamptz
         AND created_at < $2::timestamptz
     ), summary AS (

@@ -68,6 +68,7 @@ describe('PostgreSQL Analytics order summary query', () => {
 
     const [sql, parameters] = database.query.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain('WITH filtered_orders AS MATERIALIZED');
+    expect(sql).toContain('o.is_simulated = FALSE');
     expect(sql).toContain('o.delivery_date >= $1::date');
     expect(sql).toContain('o.delivery_date <= $2::date');
     expect(sql).toContain("o.order_status <> 'cancelled'");

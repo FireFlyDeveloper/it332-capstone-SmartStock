@@ -457,6 +457,29 @@ describe('analytics pure functions', () => {
     expect(forecast.recommendedOrderQuantity).toBe(5);
   });
 
+  it('reports current-month-to-date delivered sales separately from complete-month forecast history', () => {
+    _resetOrderStore(false);
+    const product = { id: 'P1', sku: 'S-1', name: 'Part', category: 'glass' as const, unit: 'sheet', stock: 4, price: 99, threshold: 5, status: 'active' as const };
+    const makeSale = (referenceNumber: string, createdAt: string, orderStatus: 'delivered' | 'cancelled' | 'processing', quantity: number) => {
+      const order = createOrder({ referenceNumber, customerName: 'Customer', customerPhone: '1', deliveryAddress: 'x', deliveryDate: createdAt.slice(0, 10), items: [{ productId: 'P1', name: 'Part', quantity, unitPrice: 1 }] });
+      order.createdAt = createdAt;
+      order.orderStatus = orderStatus;
+    };
+    makeSale('MTD-1', '2026-08-10T00:00:00.000Z', 'delivered', 2);
+    makeSale('MTD-2', '2026-09-10T00:00:00.000Z', 'delivered', 3);
+    makeSale('MTD-3', '2026-10-10T00:00:00.000Z', 'delivered', 4);
+    makeSale('MTD-4', '2026-11-10T00:00:00.000Z', 'delivered', 5);
+    makeSale('MTD-5', '2026-11-11T00:00:00.000Z', 'cancelled', 50);
+    makeSale('MTD-6', '2026-11-12T00:00:00.000Z', 'processing', 40);
+    makeSale('MTD-7', '2026-11-30T13:00:00.000Z', 'delivered', 30);
+
+    const result = buildDemandForecast(listOrders(), [product], 3, new Date('2026-11-30T12:00:00.000Z'));
+    expect(result.products[0].history).toEqual([
+      { month: '2026-08', quantity: 2 }, { month: '2026-09', quantity: 3 }, { month: '2026-10', quantity: 4 },
+    ]);
+    expect(result.products[0].currentMonthToDateQuantity).toBe(5);
+  });
+
   it('leaves forecasts unknown when fewer than three positive months exist', () => {
     const product = { id: 'sparse', sku: 'S', name: 'Sparse', category: 'glass' as const, unit: 'sheet', stock: 1, price: 50, threshold: 2, status: 'active' as const };
     const result = buildDemandForecast([], [product], 12, new Date('2026-07-01T00:00:00.000Z'));
@@ -493,6 +516,52 @@ describe('analytics pure functions', () => {
     ], 2, 3, new Date('2026-11-01T00:00:00.000Z'));
     expect(changedTargetOnly.periods[0].forecastQuantity).toBe(result.periods[0].forecastQuantity);
     expect(changedTargetOnly.periods[0].actualQuantity).toBe(999);
+  });
+
+  it('excludes explicitly simulated records from analytics and dashboard summaries', () => {
+    _resetOrderStore(false);
+    const makeSale = (referenceNumber: string, quantity: number, isSimulated = false) => {
+      const order = createOrder({ referenceNumber, customerName: 'Test', customerPhone: '', deliveryAddress: '', deliveryDate: '2026-06-15', items: [{ productId: 'P1', name: 'Part', quantity, unitPrice: 10 }] });
+      order.createdAt = '2026-06-15T12:00:00.000Z';
+      order.orderStatus = 'delivered';
+      if (isSimulated) order.isSimulated = true;
+    };
+    makeSale('REAL-1', 2);
+    makeSale('SIM-1', 100, true);
+    const product = { id: 'P1', sku: 'S-1', name: 'Part', category: 'glass' as const, unit: 'sheet', stock: 3, price: 10, threshold: 5, status: 'active' as const };
+
+    const analytics = buildAnalyticsOrderSummary(listOrders(), [product], undefined, undefined, new Date('2026-07-01T00:00:00.000Z'));
+    expect(analytics.totalOrderCount).toBe(1);
+    expect(analytics.orderedQuantities).toEqual({ P1: 2 });
+    expect(analytics.priceComparisonByProduct[0]?.quantitySold).toBe(2);
+    expect(buildDashboardMonthlySalesTrend(listOrders()).find((row) => row.month === '2026-06')?.transactionCount).toBe(1);
+    expect(buildMonthlySalesTrend(listOrders()).find((row) => row.month === '2026-06')?.transactionCount).toBe(1);
+    expect(buildDashboardOrderSummary(listOrders(), [product]).orderStatusCounts).toEqual([{ status: 'delivered', count: 1 }]);
+  });
+
+  it('excludes simulated delivered orders from forecast history and backtest errors', () => {
+    _resetOrderStore(false);
+    const makeSale = (referenceNumber: string, createdAt: string, quantity: number, simulated = false) => {
+      const order = createOrder({ referenceNumber, customerName: 'Customer', customerPhone: '1', deliveryAddress: 'x', deliveryDate: createdAt.slice(0, 10), items: [{ productId: 'P1', name: 'Part', quantity, unitPrice: 1 }] });
+      order.createdAt = createdAt;
+      order.orderStatus = 'delivered';
+      if (simulated) Object.assign(order, { isSimulated: true });
+    };
+    makeSale('AUTH-1', '2026-06-10T00:00:00.000Z', 1);
+    makeSale('AUTH-2', '2026-07-10T00:00:00.000Z', 2);
+    makeSale('AUTH-3', '2026-08-10T00:00:00.000Z', 3);
+    makeSale('SIM-1', '2026-06-11T00:00:00.000Z', 100, true);
+    makeSale('SIM-2', '2026-07-11T00:00:00.000Z', 200, true);
+    makeSale('SIM-3', '2026-08-11T00:00:00.000Z', 300, true);
+    makeSale('SIM-4', '2026-09-11T00:00:00.000Z', 900, true);
+
+    const product = { id: 'P1', sku: 'S-1', name: 'Part', category: 'glass' as const, unit: 'sheet', stock: 4, price: 99, threshold: 5, status: 'active' as const };
+    const forecast = buildDemandForecast(listOrders(), [product], 3, new Date('2026-09-01T00:00:00.000Z')).products[0];
+    expect(forecast.history).toEqual([{ month: '2026-06', quantity: 1 }, { month: '2026-07', quantity: 2 }, { month: '2026-08', quantity: 3 }]);
+    expect(forecast.forecastQuantity).toBe(1.81);
+
+    const backtest = buildDemandForecastBacktest(listOrders(), 'P1', 1, 3, new Date('2026-10-01T00:00:00.000Z'));
+    expect(backtest.periods).toEqual([{ month: '2026-09', positiveHistoryMonths: 3, forecastQuantity: 1.81, actualQuantity: 0, absoluteError: 1.81 }]);
   });
 
   it('does not report a backtest accuracy score when no test month has enough prior sales history', () => {
@@ -790,15 +859,17 @@ describe('analytics routes', () => {
     const token = await login(app, ADMIN);
     const res = await app.request('/analytics/demand-forecast?historyMonths=3', { headers: { authorization: 'Bearer ' + token } });
     expect(res.status).toBe(200);
-    const body = await res.json() as { method: string; historyMonths: number; products: Array<{ history: unknown[]; status: string }> };
+    const body = await res.json() as { method: string; historyMonths: number; products: Array<{ history: unknown[]; status: string; currentMonthToDateQuantity: number }> };
     expect(body).toMatchObject({ method: 'simple_exponential_smoothing', alpha: 0.3, horizonMonths: 1, minimumPositiveMonths: 3, historyMonths: 3 });
     expect(body.products.every((product) => product.history.length === 3)).toBe(true);
+    expect(body.products.every((product) => Number.isFinite(product.currentMonthToDateQuantity))).toBe(true);
 
     const paged = await app.request('/analytics/demand-forecast/page?historyMonths=3&limit=1', { headers: { authorization: 'Bearer ' + token } });
     expect(paged.status).toBe(200);
-    const pagedBody = await paged.json() as { products: Array<{ forecastQuantity: number | null }>; page: { limit: number; totalCount: number; hasMore: boolean; nextCursor: string | null } };
+    const pagedBody = await paged.json() as { products: Array<{ forecastQuantity: number | null; currentMonthToDateQuantity: number }>; page: { limit: number; totalCount: number; hasMore: boolean; nextCursor: string | null } };
     expect(pagedBody.page.limit).toBe(1);
     expect(pagedBody.products.every((product) => product.forecastQuantity !== null)).toBe(true);
+    expect(pagedBody.products.every((product) => Number.isFinite(product.currentMonthToDateQuantity))).toBe(true);
     expect((await app.request('/analytics/demand-forecast/page?limit=0', { headers: { authorization: 'Bearer ' + token } })).status).toBe(400);
     expect((await app.request('/analytics/demand-forecast/page?cursor=not-a-cursor', { headers: { authorization: 'Bearer ' + token } })).status).toBe(400);
     expect((await app.request('/analytics/demand-forecast?historyMonths=61', { headers: { authorization: 'Bearer ' + token } })).status).toBe(400);

@@ -28,6 +28,8 @@ export interface OrderItem {
 
 export interface Order {
   id: string;
+  /** True for explicitly marked synthetic/demo order records. */
+  isSimulated?: boolean;
   referenceNumber: string;
   customerName: string;
   customerPhone: string;
@@ -124,6 +126,7 @@ export function createOrder(input: OrderCreateInput): Order {
   const now = new Date().toISOString();
   const order: Order = {
     id: randomUUID(),
+    isSimulated: false,
     referenceNumber,
     customerName: input.customerName.trim(),
     customerPhone: input.customerPhone.trim(),

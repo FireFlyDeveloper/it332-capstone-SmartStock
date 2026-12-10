@@ -37,6 +37,7 @@ describe('PostgreSQL Reports order summary query', () => {
     });
     const [sql, values] = database.query.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain('WITH filtered_orders AS MATERIALIZED');
+    expect(sql).toContain('is_simulated = FALSE');
     expect(sql).toContain('SUM(total_amount) FILTER');
     expect(sql).toContain("order_status = 'delivered'");
     expect(sql).toContain("order_status = 'processing'");

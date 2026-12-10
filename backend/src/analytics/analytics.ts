@@ -75,7 +75,7 @@ export interface InsightProductUnitRanking {
 }
 
 export function buildDeliveryDateMonthlySeries(orders: Order[], fromDate?: string, toDate?: string, now = new Date()) {
-  const filtered = orders.filter((order) => (!fromDate || order.deliveryDate >= fromDate) && (!toDate || order.deliveryDate <= toDate));
+  const filtered = orders.filter((order) => order.isSimulated !== true && (!fromDate || order.deliveryDate >= fromDate) && (!toDate || order.deliveryDate <= toDate));
   const monthCounts = new Map<string, { month: string; orderCount: number; grossSales: number }>();
   for (const order of filtered) {
     if (!order.deliveryDate) continue;
@@ -108,6 +108,7 @@ export function buildDeliveryDateMonthlySeries(orders: Order[], fromDate?: strin
 }
 
 export function buildInsightProductRankings(orders: Order[], products: Product[], fromDate?: string, toDate?: string) {
+  const realOrders = orders.filter((order) => order.isSimulated !== true);
   const build = (selected: Order[], direction: 'asc' | 'desc' = 'desc', includeZero = false) => {
     const quantities = new Map<string, number>();
     for (const order of selected) {
@@ -135,9 +136,9 @@ export function buildInsightProductRankings(orders: Order[], products: Product[]
       omittedUnitGroups: Math.max(0, orderedUnits.length - 5),
     };
   };
-  const allTime = build(orders);
-  const allTimeFewest = build(orders, 'asc', true);
-  const selectedRange = build(orders.filter((order) => (!fromDate || order.deliveryDate >= fromDate) && (!toDate || order.deliveryDate <= toDate)));
+  const allTime = build(realOrders);
+  const allTimeFewest = build(realOrders, 'asc', true);
+  const selectedRange = build(realOrders.filter((order) => (!fromDate || order.deliveryDate >= fromDate) && (!toDate || order.deliveryDate <= toDate)));
   return {
     allTime: allTime.rows,
     allTimeFewest: allTimeFewest.rows,
@@ -199,7 +200,7 @@ export function buildProductPriceComparison(orders: Order[], products: Product[]
   }>();
 
   for (const order of orders) {
-    if (order.orderStatus !== 'delivered') continue;
+    if (order.isSimulated === true || order.orderStatus !== 'delivered') continue;
     for (const line of order.items) {
       const product = productById.get(line.productId);
       const row = totals.get(line.productId) ?? {
@@ -236,7 +237,7 @@ export function buildProductPriceComparison(orders: Order[], products: Product[]
 export function buildAnalyticsOrderSummary(
   orders: Order[], products: Product[], fromDate?: string, toDate?: string, now = new Date(),
 ): AnalyticsOrderSummary {
-  const filtered = orders.filter((order) => (!fromDate || order.deliveryDate >= fromDate) && (!toDate || order.deliveryDate <= toDate));
+  const filtered = orders.filter((order) => order.isSimulated !== true && (!fromDate || order.deliveryDate >= fromDate) && (!toDate || order.deliveryDate <= toDate));
   const productById = new Map(products.map((product) => [product.id, product]));
   const rangedQuantities = new Map<string, { productId: string; name: string; quantity: number; category: string }>();
   const orderedQuantities: Record<string, number> = {};
@@ -265,7 +266,7 @@ export function buildAnalyticsOrderSummary(
   }
 
   for (const order of orders) {
-    if (order.orderStatus === 'cancelled') continue;
+    if (order.isSimulated === true || order.orderStatus === 'cancelled') continue;
     for (const line of order.items) countsByProduct.set(line.productId, (countsByProduct.get(line.productId) ?? 0) + line.quantity);
   }
 
@@ -357,6 +358,7 @@ export function buildDashboardOrderSummary(orders: Order[], products: Product[])
   let activeOrderCount = 0;
 
   for (const order of orders) {
+    if (order.isSimulated === true) continue;
     statuses.set(order.orderStatus, (statuses.get(order.orderStatus) ?? 0) + 1);
     if (order.orderStatus !== 'delivered' && order.orderStatus !== 'cancelled') activeOrderCount += 1;
     if (order.orderStatus === 'cancelled') continue;
@@ -569,6 +571,7 @@ export function buildDashboardMonthlySalesTrend(
   };
 
   for (const order of orders) {
+    if (order.isSimulated === true) continue;
     const recordedMonth = monthKey(order.createdAt);
     const recorded = rowFor(recordedMonth);
     recorded.transactionCount += 1;
@@ -617,7 +620,7 @@ export function buildMonthlySalesTrend(
 ): MonthlySalesTrendRow[] {
   const byMonth = new Map<string, MonthlySalesTrendRow>();
   for (const order of orders) {
-    if (order.orderStatus === 'cancelled') continue;
+    if (order.isSimulated === true || order.orderStatus === 'cancelled') continue;
     const month = monthKey(order.createdAt);
     const current = byMonth.get(month) ?? { month, transactionCount: 0, grossSales: 0 };
     current.transactionCount += 1;
@@ -950,6 +953,7 @@ export interface DemandForecastProduct {
   productId: string; sku: string; name: string; category: Product['category']; unit: string;
   price: number;
   currentStock: number; reorderPoint: number; history: MonthlyQuantity[]; positiveMonths: number;
+  currentMonthToDateQuantity: number;
   forecastQuantity: number | null; status: 'available' | 'insufficient_history';
   stockCoverageDays: number | null; recommendedOrderQuantity: number | null;
   policyAssessment: PolicyAssessment;
@@ -975,11 +979,21 @@ export const DEMAND_FORECAST_ASSUMPTION = 'Current-policy assessment only; sugge
 export function buildDemandForecast(orders: Order[], products: Product[], historyMonths = 12, now = new Date()): DemandForecastReport {
   if (!Number.isInteger(historyMonths) || historyMonths < 1 || historyMonths > 60) throw new Error('historyMonths must be an integer between 1 and 60');
   const months = completeMonthKeys(now, historyMonths);
+  const currentMonth = monthKey(now.toISOString());
   const quantities = new Map<string, Map<string, number>>();
+  const currentMonthQuantities = new Map<string, number>();
   for (const product of products) quantities.set(product.id, new Map(months.map((month) => [month, 0])));
+  for (const product of products) currentMonthQuantities.set(product.id, 0);
   for (const order of orders) {
-    if (order.orderStatus !== 'delivered') continue;
+    if (order.isSimulated === true || order.orderStatus !== 'delivered') continue;
     const month = monthKey(order.createdAt);
+    if (month === currentMonth && new Date(order.createdAt).getTime() < now.getTime()) {
+      for (const item of order.items) {
+        if (currentMonthQuantities.has(item.productId)) {
+          currentMonthQuantities.set(item.productId, (currentMonthQuantities.get(item.productId) ?? 0) + item.quantity);
+        }
+      }
+    }
     if (!months.includes(month)) continue;
     for (const item of order.items) {
       const byMonth = quantities.get(item.productId);
@@ -997,7 +1011,8 @@ export function buildDemandForecast(orders: Order[], products: Product[], histor
       : product.stock <= product.threshold ? 'below_reorder_point'
       : product.stock < (forecastQuantity ?? 0) ? 'below_forecast' : 'adequate';
     return { productId: product.id, sku: product.sku, name: product.name, category: product.category, unit: product.unit, price: product.price,
-      currentStock: product.stock, reorderPoint: product.threshold, history, positiveMonths, forecastQuantity,
+      currentStock: product.stock, reorderPoint: product.threshold, history, positiveMonths,
+      currentMonthToDateQuantity: currentMonthQuantities.get(product.id) ?? 0, forecastQuantity,
       status: available ? 'available' : 'insufficient_history', stockCoverageDays: coverage,
       recommendedOrderQuantity: recommended, policyAssessment };
   });
@@ -1092,7 +1107,7 @@ export function buildDemandForecastBacktest(
   const firstMonth = completeMonthKeys(now, backtestMonths + historyMonths)[0];
   const quantities = new Map<string, number>();
   for (const order of orders) {
-    if (order.orderStatus !== 'delivered') continue;
+    if (order.isSimulated === true || order.orderStatus !== 'delivered') continue;
     const month = monthKey(order.createdAt);
     if (month < firstMonth || month >= now.toISOString().slice(0, 7)) continue;
     for (const item of order.items) {

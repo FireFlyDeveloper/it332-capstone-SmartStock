@@ -35,6 +35,7 @@ describe('PostgreSQL monthly sales trend query', () => {
     ]);
     const [sql, values] = database.query.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain("date_trunc('month', (o.created_at AT TIME ZONE 'UTC'))");
+    expect(sql).toContain('o.is_simulated = FALSE');
     expect(sql).toContain("date_trunc('month', o.delivery_date::timestamp)");
     expect(sql).toContain("o.order_status = 'delivered'");
     expect(sql).toContain("o.order_status = 'cancelled'");

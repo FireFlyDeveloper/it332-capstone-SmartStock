@@ -21,6 +21,7 @@ const forecastRow = (product_id: string, name: string, forecast_quantity: number
     { month: '2025-01', quantity: 2 }, { month: '2025-02', quantity: 0 },
     { month: '2025-03', quantity: 4 }, { month: '2025-04', quantity: 1 },
   ],
+  current_month_to_date_quantity: 7,
   positive_months: 3,
   forecast_quantity,
   status: 'available',
@@ -53,6 +54,7 @@ describe('PostgreSQL demand forecast cursor query', () => {
       products: [{
         productId: 'p-1', name: 'Alpha', price: 125, currentStock: 8, reorderPoint: 5,
         history: [{ month: '2025-01', quantity: 2 }, { month: '2025-02', quantity: 0 }, { month: '2025-03', quantity: 4 }, { month: '2025-04', quantity: 1 }],
+        currentMonthToDateQuantity: 7,
         positiveMonths: 3, forecastQuantity: 2, status: 'available', stockCoverageDays: 40,
         recommendedOrderQuantity: 0, policyAssessment: 'adequate',
       }],
@@ -62,8 +64,11 @@ describe('PostgreSQL demand forecast cursor query', () => {
     const [sql, values] = database.query.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain('jsonb_array_elements(COALESCE(o.items');
     expect(sql).toContain("o.order_status = 'delivered'");
+    expect(sql).toContain('o.is_simulated = FALSE');
     expect(sql).toContain('WITH RECURSIVE bounds');
     expect(sql).toContain('p.unit_price AS price');
+    expect(sql).toContain('current_month_order_lines');
+    expect(sql).toContain('o.created_at < $1::timestamptz');
     expect(sql).toContain('ORDER BY name COLLATE "C" ASC, product_id COLLATE "C" ASC');
     expect(sql).toContain('LIMIT $5');
     expect(values).toEqual([now, 4, null, null, 2]);
@@ -102,6 +107,7 @@ describe('PostgreSQL demand forecast cursor query', () => {
     expect(result).toEqual([{ month: '2026-09', quantity: 12 }, { month: '2026-10', quantity: 8 }]);
     const [sql, values] = database.query.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain("o.order_status = 'delivered'");
+    expect(sql).toContain('o.is_simulated = FALSE');
     expect(sql).toContain("item.value->>'productId' = $2::text");
     expect(sql).toContain('date_trunc(\'month\', (o.created_at AT TIME ZONE \'UTC\'))');
     expect(sql).not.toContain('customer_name');

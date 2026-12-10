@@ -369,7 +369,8 @@ CREATE TABLE IF NOT EXISTS orders (
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_by    VARCHAR(160),
-    deleted_at    TIMESTAMPTZ
+    deleted_at    TIMESTAMPTZ,
+    is_simulated  BOOLEAN     NOT NULL DEFAULT FALSE
 );
 CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders (customer_id, order_date DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_branch   ON orders (branch_id,   order_date DESC);
