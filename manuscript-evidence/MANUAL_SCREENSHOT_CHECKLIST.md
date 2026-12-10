@@ -3,6 +3,7 @@
 ## Captured automatically
 
 - `screenshots/01_login.png` — local preview login page at `http://127.0.0.1:4178/login`; no credentials were entered.
+- `screenshots/01_login_automated_checkout.png` — current checked-out frontend at `http://127.0.0.1:5173/login`, captured at 1280×900 with Chromium browser automation; no credentials were entered and no console errors were observed.
 - `screenshots/02_inventory_reference_labels.png` — authenticated local checkout UI, cropped to the Inventory table header; shows `Reference Cost` and `Reference Selling Price`, with no product rows or values.
 - `screenshots/03_reports_reference_estimate_title.png` — Reports card title `Inventory Value Estimate` only; no amount or report rows.
 - `screenshots/04_reports_disclaimer.png` — complete reference-price disclaimer, cropped without monetary values or business rows.
