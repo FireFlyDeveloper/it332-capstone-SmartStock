@@ -6,15 +6,15 @@ Status meanings: **Complete** = acceptance evidence verified; **Code Updated** =
 |---|---|---|
 | 93–96 | Code Updated | `01_authentic_dataset_audit.md`; simulated-order provenance and exclusion are committed as `a8ae9fc1d859b9692ad9466e8f0a99a39c3bcccc`. Original Glassram workbook and legacy provenance reconciliation are still needed. |
 | 105–109, 111–120 | Needs Manual Input | `GAPS_AND_LIMITATIONS.md`; authentic source, client product selection, alpha-selection/test periods and actual workbook calculations are unavailable. |
-| 82–85, 130 | Needs Manual Input | Procurement UI/export audit, exact calculation, disclaimer validation, sample export and screenshots are pending. |
+| 82–85, 130 | Code Updated | `03_procurement_spending_audit.md`; reference-price labels, the exact inventory-valuation disclaimer, PDF/CSV/XLSX export disclosures, and AI prompt framing are implemented and locally tested in `5ff224b`. Authentic client computation, sample exports/screenshots, and manuscript-level resolution of the annual recorded-cost vs. reference-price wording remain pending. |
 | 126–130, 135 | Needs Manual Input | No verified provider execution. Any offline response must be explicitly labeled illustrative, not genuine DeepSeek output. |
 | 131–134 | Needs Manual Input | Failure-path behavior, real provider timings, fallback screenshot, and before/after evidence are pending verification. |
 | 35, 42 | Needs Manual Input | Complete schema export and system opening-stock evidence have not been generated in this package. |
 | 53 | Needs Manual Input | Physical inventory documents are missing; see `GAPS_AND_LIMITATIONS.md`. |
-| 74–75 | Code Updated | `07_system_verification.md`; new API-created references use `crypto.randomBytes(12)` and public tracking no longer returns customer names/addresses. Existing sequential references are preserved and must be reviewed separately; runtime/deployment verification remains outstanding. |
+| 74–75 | Code Updated | `07_system_verification.md`; implementation is locally committed as `540535f` (`Secure public tracking references and redact PII`). New API-created references use `crypto.randomBytes(12)` and public tracking no longer returns customer names/addresses. Existing sequential references are preserved and runtime/deployment verification remains outstanding. |
 | 90, 91, 122 | Needs Manual Input | Insufficient-history, movement/stockout interpretation, and low-stock-without-forecast behavior need documented verification. |
 | 29, 136, 139, 141, 143, 146 | Needs Manual Input | Supplied functional case records and PT-001–PT-019 raw measurements, conditions and screenshots are unavailable. |
-| All above: commit mapping | Needs Manual Input | The simulated-order exclusion commit is `a8ae9fc1d859b9692ad9466e8f0a99a39c3bcccc`; remaining implementation groups are uncommitted. No push will be performed. |
+| All above: commit mapping | Needs Manual Input | Simulated-order exclusion: `a8ae9fc1d859b9692ad9466e8f0a99a39c3bcccc`; tracking privacy/reference slice: `540535f`; reference-price procurement labels/disclosures: `5ff224b`. Other implementation and evidence rows remain incomplete; no push was performed. |
 
 ## Verified implementation slice
 
