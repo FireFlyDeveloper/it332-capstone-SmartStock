@@ -519,6 +519,12 @@ describe('analytics pure functions', () => {
       previousMonthBaseline: { meanAbsoluteError: 15, weightedAbsolutePercentageError: 33.33 },
     });
 
+    const fromMonthlyHistory = buildDemandForecastBacktestFromMonthlyHistory('P1', [
+      { month: '2026-06', quantity: 10 }, { month: '2026-07', quantity: 20 }, { month: '2026-08', quantity: 30 },
+      { month: '2026-09', quantity: 50 }, { month: '2026-10', quantity: 40 },
+    ], 2, 3, new Date('2026-11-01T00:00:00.000Z'));
+    expect(fromMonthlyHistory).toEqual(result);
+
     const changedTargetOnly = buildDemandForecastBacktestFromMonthlyHistory('P1', [
       { month: '2026-06', quantity: 10 }, { month: '2026-07', quantity: 20 }, { month: '2026-08', quantity: 30 },
       { month: '2026-09', quantity: 999 }, { month: '2026-10', quantity: 40 },

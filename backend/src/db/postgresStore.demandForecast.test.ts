@@ -132,6 +132,7 @@ describe('PostgreSQL demand forecast cursor query', () => {
     expect(sql).toContain("o.order_status = 'delivered'");
     expect(sql).toContain('o.is_simulated = FALSE');
     expect(sql).toContain("o.created_at < (bounds.current_month AT TIME ZONE 'UTC')");
+    expect(sql).toContain("o.created_at >= (bounds.start_month AT TIME ZONE 'UTC')");
     expect(sql).toContain("item.value->>'productId' = $2::text");
     expect(sql).toContain('date_trunc(\'month\', (o.created_at AT TIME ZONE \'UTC\'))');
     expect(sql).not.toContain('customer_name');
