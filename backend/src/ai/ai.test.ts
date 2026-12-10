@@ -338,6 +338,7 @@ describe('AI insight generation', () => {
     expect(requestBody.messages[1].content).not.toContain('secret-phone');
     expect(requestBody.messages[1].content).not.toContain('secret-address');
     expect(result.source).toBe('hermes');
+    expect(result.model).toBe('smartstockanalytics');
     expect(result.summary).toContain('latest chart interval');
   });
 

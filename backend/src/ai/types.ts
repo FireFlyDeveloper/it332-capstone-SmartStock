@@ -27,6 +27,8 @@ export interface AiInsightContent {
 
 export interface AiInsight extends AiInsightContent {
   source: InsightSource;
+  /** Exact model identifier used by this successful request; not provider proof. */
+  model: string;
 }
 
 export interface InsightRequestOptions {

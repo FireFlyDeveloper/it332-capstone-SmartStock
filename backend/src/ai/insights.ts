@@ -254,6 +254,6 @@ export async function getAnalyticsInsight(options: InsightRequestOptions = {}, n
   const dataFingerprint = createCacheFingerprint(payload);
   return insightCache.getOrCompute(scopeFingerprint, dataFingerprint, async () => {
     const ai = await callHermesInsight(payload, { apiKey: config.apiKey!, baseUrl: config.baseUrl!, model: config.model });
-    return { ...ai, source: 'hermes' };
+    return { ...ai, source: 'hermes', model: config.model };
   });
 }

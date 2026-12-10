@@ -401,6 +401,8 @@ export interface AnalyticsInsightsResponse {
   interpretations: Record<AnalyticsInsightKey, string>
   confidence: 'low' | 'medium' | 'high'
   source: 'hermes'
+  /** Configured request model identifier; does not prove provider identity. */
+  model: string
 }
 
 export function getDashboardOrderSummary(): Promise<DashboardOrderSummary> {
