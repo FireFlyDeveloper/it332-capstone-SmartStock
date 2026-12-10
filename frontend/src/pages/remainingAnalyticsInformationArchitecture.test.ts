@@ -55,6 +55,12 @@ describe('remaining analytics information architecture', () => {
     expect(analytics).not.toContain('/* Key Metrics */');
   });
 
+  it('does not surface the low-signal AI confidence badge', () => {
+    expect(analytics).toContain('Configured model: {aiInsight.model}');
+    expect(analytics).not.toContain('How sure:');
+    expect(analytics).not.toContain('aiInsight.confidence');
+  });
+
   it('uses a single-product visual forecast-versus-actual chart with an accessible data table', () => {
     expect(forecastEvidence).toContain('<ComposedChart data={chartData}');
     expect(forecastEvidence).toContain('Forecast vs actual sales');
