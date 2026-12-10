@@ -6,7 +6,7 @@
 
 ## Local implementation history
 
-The verified checkout is `/root/tmp/it332-capstone-SmartStock`, branch `feat/analytics-sold-listed-price`, at local HEAD `d6710d62b2f3793db1e96935f74084a677f77695` (`Add forecast accuracy chart and baseline metrics`). The following commits are present in local history:
+The verified checkout is `/root/tmp/it332-capstone-SmartStock`, branch `feat/analytics-sold-listed-price`, at local HEAD `b4c8bf7f9ce8a0825609038a4cc6d11a540832d6` (`Test and document AI error-state handling`). The following commits are present in local history:
 
 | Commit | Recorded subject | Scope represented by commit subject/history |
 |---|---|---|
@@ -18,6 +18,12 @@ The verified checkout is `/root/tmp/it332-capstone-SmartStock`, branch `feat/ana
 | `d75aa69` | Keep low-stock status when forecasts lack history | Keeps low-stock policy assessment independent of forecast eligibility. |
 | `b2c1a3b` | Define SES initialization and discrete forecast rounding | Documents deterministic SES initialization and display rounding for discrete units. |
 | `d6710d6` | Add forecast accuracy chart and baseline metrics | Adds rolling SES-versus-previous-month comparison and chart fields. |
+| `366f9e6` | Update SmartStock evidence and remaining gaps | Updates provenance/gap records and adds sanitized local UI crops. |
+| `d30bbab` | Record synthetic analytics performance samples | Adds in-process synthetic benchmarks; these are not AI-provider timings. |
+| `1bebf47` | Hide low-signal AI confidence badge | Removes the confidence badge from the Analytics UI while retaining API compatibility. |
+| `2717329` | Debounce AI insight refreshes on date changes | Adds a trailing 500 ms refresh debounce on date-range edits only. |
+| `4bc0dd2` | Document AI insight cache refresh evidence | Records the existing data-aware cache behavior and manual-refresh limitation. |
+| `b4c8bf7` | Test and document AI error-state handling | Adds a source-contract regression for the accessible AI error state and updates evidence counts. |
 | `2af4273` | Add candidate database schema evidence | Adds a schema-only export explicitly scoped to the local candidate database. |
 | `abeb772` | Document SmartStock evidence and remaining gaps | Adds evidence index and provenance/limitation documentation. |
 | `233e35c` | Add AI provenance and test evidence bundle | Adds source-level prompt/config excerpts and explicit no-execution status records. |
