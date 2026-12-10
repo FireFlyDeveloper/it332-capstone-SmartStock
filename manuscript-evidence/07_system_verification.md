@@ -1,7 +1,7 @@
 # 07 — System verification (verified source slice)
 
 **Verification date:** 2026-12-10
-**Scope:** Dean comments 35, 42, 74–75, public tracking privacy and newly generated order-reference unpredictability, comment 91 movement/availability context, and comments 90/122 forecast-history and low-stock policy. This is a verified code/evidence slice, not a complete system verification or deployment certification.
+**Scope:** Dean comments 35, 42, 74–75, public tracking privacy and newly generated order-reference unpredictability, comment 91 movement/availability context, comments 90/122 forecast-history and low-stock policy, and code-level SES requirements in comments 105–109 and 111–120. This is a verified code/evidence slice, not a complete system verification or deployment certification.
 
 ## Comment 35 — Candidate database schema export
 
@@ -43,12 +43,26 @@ The PostgreSQL query applies the same precedence and independently aggregates `b
 
 Locally committed as `d75aa69` (`Keep low-stock status when forecasts lack history`).
 
+## Comments 105–109 and 111–120 — SES code-level behavior
+
+`backend/src/analytics/analytics.ts:947–959` explicitly documents and implements deterministic initialization `F1 = A1`, followed by the SES recurrence, with a two-decimal model result. The default is α = 0.3. The forecast report uses the preceding complete UTC-month history window and requires positive sales in at least three months (`:1000, 1028, 1041`). The assumption string distinguishes the two-decimal model value from the display value (`:998`).
+
+Forecast display rounding is shared and upward (`Math.ceil`) for discrete units, including `sheet` and `sheets`; continuous units retain their precision (`backend/src/analytics/analytics.ts:962–969`, `frontend/src/utils/forecastQuantity.ts:1–16`). The Analytics page's unit classifier delegates to that shared list (`frontend/src/pages/Analytics.tsx:16, 40–43`). Report forecast rows apply the display helper without changing the underlying forecast calculation (`backend/src/reports/service.ts:219–221`).
+
+The in-memory rolling backtest builds each target from its preceding history window and excludes the target month and later data (`backend/src/analytics/analytics.ts:1084–1092`). Regression assertions change the target actual and later-month quantity independently and confirm the target forecast is unchanged (`backend/src/analytics/analytics.test.ts:493–527`). PostgreSQL query assertions cover first-month initialization, the α = 0.3 recurrence, and the current-UTC-month cutoff (`backend/src/db/postgresStore.demandForecast.test.ts:66–71, 134`). These SQL assertions use a mocked query client; a live PostgreSQL parity run was not performed.
+
+The source-level SES initialization, display rounding, and leakage-test slice was committed locally as `b2c1a3b` (`Define SES initialization and discrete forecast rounding`). Rolling baseline/WAPE and the forecast comparison chart were committed locally as `d6710d6` (`Add forecast accuracy chart and baseline metrics`). The original Glassram workbook and verified row mapping remain unavailable, so there is no authentic-client step-by-step calculation, alpha-selection/test-period result, MAE/WAPE, or evaluation workbook. Synthetic fixtures are not client evidence. See `02_ses_forecasting_report.md` and `GAPS_AND_LIMITATIONS.md`.
+
+## Rolling backtest baseline and WAPE
+
+The rolling backtest exposes a previous-month-naive forecast (`F_t = A_{t-1}`) per target alongside SES. Summary MAE and WAPE use the same eligible completed target months; WAPE is total absolute error divided by total actual quantity and is unavailable when that denominator is zero (`backend/src/analytics/analytics.ts:1051–1142`). `DemandForecastEvidence` displays actuals, SES, the previous-month baseline, and the metrics, with current-month-to-date sales shown separately from completed-month scoring (`frontend/src/components/DemandForecastEvidence.tsx:106–143`; page integration at `frontend/src/pages/Analytics.tsx:811–853`). This implementation was committed locally as `d6710d6`. The test fixtures are synthetic and are not client evidence.
+
 ## Verification commands and results
 
 - Backend focused tests: `npx vitest run src/delivery/delivery.test.ts src/orders/orders.test.ts src/orders/reference.test.ts src/db/postgresStore.orders.test.ts src/tracking/tracking.test.ts` — **5 files, 29 tests passed**. The PostgreSQL transaction test uses a mocked client; it verifies the transaction persists the generated opaque reference, not live PostgreSQL deployment behavior.
-- Backend full suite: `npm test` — **48 files, 264 tests passed** after the ordering fix.
+- Backend full suite: `npm test` — **48 files, 266 tests passed** in the current working tree.
 - Backend TypeScript build: `npm run build` — **passed** after the final source/test changes.
-- Frontend tests: `npm test` — **15 files, 41 tests passed**.
+- Frontend tests: `npm test` — **17 files, 45 tests passed** in the current working tree.
 - Frontend production build: `npm run build` — **passed**, with the existing Vite warning that the minified JavaScript chunk exceeds 500 kB.
 - Whitespace check: `git diff --check` — **passed** after the ordering regression fix.
 - Movement availability focused backend tests: `npm --prefix backend exec -- vitest run src/analytics/analytics.test.ts src/db/postgresStore.monthlyMovement.test.ts` — **2 files, 45 tests passed**; mocked PostgreSQL mapping is not a live database integration test.
@@ -56,6 +70,8 @@ Locally committed as `d75aa69` (`Keep low-stock status when forecasts lack histo
 - Backend build after the movement change: `npm --prefix backend run build` — **passed**.
 - Frontend build after the movement change: `npm --prefix frontend run build` — **passed**, with the Vite chunk-size warning above 500 kB.
 - Forecast-history/low-stock regression tests: `npm --prefix backend exec -- vitest run src/analytics/analytics.test.ts src/db/postgresStore.demandForecast.test.ts` — **2 files, 47 tests passed**; SQL behavior was verified with a mocked query client, not a live PostgreSQL service.
+- SES/report focused tests: `npm exec -- vitest run src/analytics/analytics.test.ts src/db/postgresStore.demandForecast.test.ts src/reports/reports.test.ts` from `backend/` — **passed**; the SQL checks are mocked-query assertions.
+- Forecast-quantity/chart focused tests: `npm exec -- vitest run src/utils/forecastQuantity.test.ts src/components/DemandForecastEvidence.test.tsx` from `frontend/` — **2 files, 8 tests passed**. The chart/modal integration is committed locally as `d6710d6`; this does not establish a browser session or deployed API parity.
 - Backend TypeScript build after the forecast-policy change: `npm --prefix backend run build` — **passed**.
 - `git diff --check` and `git diff --cached --check` — **passed** before the forecast-policy commit.
 

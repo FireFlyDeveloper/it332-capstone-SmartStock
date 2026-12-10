@@ -1,0 +1,45 @@
+# 08 — Deployment and development-history evidence
+
+**Recorded:** 2026-12-10
+
+**Evidence boundary:** Local Git history and source-level verification only. This document does not certify a deployed version, production environment, client utilization, or individual contribution statement.
+
+## Local implementation history
+
+The verified checkout is `/root/tmp/it332-capstone-SmartStock`, branch `feat/analytics-sold-listed-price`, at local HEAD `d6710d62b2f3793db1e96935f74084a677f77695` (`Add forecast accuracy chart and baseline metrics`). The following commits are present in local history:
+
+| Commit | Recorded subject | Scope represented by commit subject/history |
+|---|---|---|
+| `a8ae9fc` | Exclude simulated orders from analytics and forecasts | Adds explicit simulated-order metadata/exclusion to relevant analytics and forecast paths. |
+| `540535f` | Secure public tracking references and redact PII | Uses random references for newly created public orders and removes recipient/address fields from public tracking output. |
+| `5ff224b` | Clarify reference-price procurement estimates | Adds reference-price labels and procurement/acquisition disclosure behavior. |
+| `0f6477f` | Expose configured AI model identifier | Returns/displays the configured model string; this is not provider authentication. |
+| `f36f9eb` | Show current availability beside product movement | Adds current stock and reorder-status context beside movement speed. |
+| `d75aa69` | Keep low-stock status when forecasts lack history | Keeps low-stock policy assessment independent of forecast eligibility. |
+| `b2c1a3b` | Define SES initialization and discrete forecast rounding | Documents deterministic SES initialization and display rounding for discrete units. |
+| `d6710d6` | Add forecast accuracy chart and baseline metrics | Adds rolling SES-versus-previous-month comparison and chart fields. |
+| `2af4273` | Add candidate database schema evidence | Adds a schema-only export explicitly scoped to the local candidate database. |
+| `abeb772` | Document SmartStock evidence and remaining gaps | Adds evidence index and provenance/limitation documentation. |
+| `233e35c` | Add AI provenance and test evidence bundle | Adds source-level prompt/config excerpts and explicit no-execution status records. |
+| `8eb5c0c` | Document forecast history and low-stock policy | Records the forecast-eligibility and low-stock behavior evidence. |
+
+These entries are repository commit records, not independent testimony about who performed each activity. Individual contribution attribution for the manuscript should be confirmed by the project team using its approved contribution records.
+
+## Deployment and client utilization
+
+No push or deployment was performed for this evidence task. No production deployment SHA, deployed asset-to-commit match, active production configuration, or client account/session was verified. The local candidate database schema and local UI screenshots documented elsewhere are not proof of production deployment or Glassram usage. No client-created sales, inventory, payment, delivery, or report records were authenticated for this review.
+
+The working tree contained numerous modified, deleted, and untracked files at the time of inspection. This report attributes only the listed commits in local Git history; it does not treat uncommitted changes as a reviewed release or assign them to an individual contributor.
+
+## Current source-level validation
+
+On December 10, 2026, the current working tree passed the backend full suite (**48 files, 266 tests**) and frontend full suite (**17 files, 45 tests**). The backend TypeScript build and frontend production build also passed. The frontend build reported the existing advisory for a minified chunk larger than 500 kB. These checks validate local code and test fixtures only; mocked provider/database tests do not establish production behavior, client acceptance, or actual provider response times.
+
+## Evidence still required
+
+- Authorized deployment record identifying the deployed commit and configuration, plus a verified deployed-asset/source match.
+- Client-confirmed system-use records or sanitized, authorized examples of genuine client transactions and reports.
+- Project-approved individual contribution statements or other contribution records.
+- Client-provided functional-test records and PT-001–PT-019 measurements/conditions, as listed in `GAPS_AND_LIMITATIONS.md`.
+
+Until those records are supplied and verified, deployment, actual system utilization, and individual contribution claims remain **Needs Manual Input**.
