@@ -329,6 +329,10 @@ describe('AI insight generation', () => {
     expect(requestBody.tools).toEqual([]);
     expect(requestBody.tool_choice).toBe('none');
     expect(requestBody.messages[0].content).toContain('Speak plainly to a shop owner');
+    expect(requestBody.messages[0].content).toContain('Recorded receipt costs reflect priced receipts only');
+    expect(requestBody.messages[0].content).toContain('not a complete acquisition-expenditure total');
+    expect(requestBody.messages[0].content).toContain('Inventory values based on reference selling prices are estimates');
+    expect(requestBody.messages[0].content).toContain('not actual procurement or acquisition expenditures');
     expect(requestBody.messages[0].content).toContain('interpretations object must contain exactly these keys');
     for (const key of INSIGHT_SECTION_KEYS) expect(requestBody.messages[0].content).toContain(key);
     expect(requestBody.messages[1].content).toContain('aggregate computations only');
