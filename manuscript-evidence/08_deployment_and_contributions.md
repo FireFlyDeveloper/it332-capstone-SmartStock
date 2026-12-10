@@ -6,7 +6,7 @@
 
 ## Local implementation history
 
-The verified checkout is `/root/tmp/it332-capstone-SmartStock`, branch `feat/analytics-sold-listed-price`. The most recent application/test snapshot before the current test/evidence-only checkpoint is `b4c8bf7f9ce8a0825609038a4cc6d11a540832d6`; latest HEAD `8601a9fe23d38b7aeec286895c453cdc5514ab02` adds tests and evidence only. No production application code changed in `8601a9f`.
+The verified checkout is `/root/tmp/it332-capstone-SmartStock`, branch `feat/analytics-sold-listed-price`. The most recent application/test checkpoint is `8601a9fe23d38b7aeec286895c453cdc5514ab02`; subsequent repository commits documented here are evidence-only. No production application code changed in `8601a9f`.
 
 | Commit | Recorded subject | Scope represented by commit subject/history |
 |---|---|---|
@@ -35,7 +35,7 @@ The verified checkout is `/root/tmp/it332-capstone-SmartStock`, branch `feat/ana
 
 ## Git-recorded author counts
 
-`git shortlog -sn --all` on December 10, 2026 returned these author-label counts:
+`git shortlog -sn --all` captured at HEAD `8601a9fe23d38b7aeec286895c453cdc5514ab02` on December 10, 2026 returned these author-label counts (later documentation-only commits are outside this snapshot):
 
 | Git author label | Commits |
 |---|---:|
