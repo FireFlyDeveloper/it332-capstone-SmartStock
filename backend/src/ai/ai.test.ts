@@ -63,6 +63,12 @@ async function seedAiAnalyticsData() {
   });
   order.createdAt = monthAt(2);
   order.orderStatus = 'delivered';
+  Object.assign(order, {
+    customerEmail: PRIVACY_CANARIES.email,
+    customerPassword: PRIVACY_CANARIES.password,
+    accessToken: PRIVACY_CANARIES.sessionToken,
+    apiToken: PRIVACY_CANARIES.apiToken,
+  });
   const januaryOrder = createOrder({
     referenceNumber: 'SS-2026-99002', customerName: 'Private Customer', customerPhone: 'secret-phone',
     deliveryAddress: 'secret-address', deliveryDate: '2026-01-20', paidAmount: 100,
@@ -91,6 +97,15 @@ const AT = String.fromCharCode(64);
 const ADMIN = 'ai-admin' + AT + 'smartstock.local';
 const STAFF = 'ai-staff' + AT + 'smartstock.local';
 const VALID_INTERPRETATIONS = Object.fromEntries(INSIGHT_SECTION_KEYS.map((key) => [key, `Plain-language interpretation for ${key}.`])) as Record<(typeof INSIGHT_SECTION_KEYS)[number], string>;
+const PRIVACY_CANARIES = {
+  email: 'private-email-canary@example.invalid',
+  password: 'private-password-canary',
+  sessionToken: 'private-session-token-canary',
+  apiToken: 'private-api-token-canary',
+} as const;
+function expectNoPrivacyCanaries(text: string): void {
+  for (const canary of Object.values(PRIVACY_CANARIES)) expect(text).not.toContain(canary);
+}
 
 describe('AI insight generation', () => {
   beforeEach(async () => {
@@ -226,6 +241,7 @@ describe('AI insight generation', () => {
     expect(serialized).not.toContain('"productId":');
     expect(serialized).not.toContain('"supplier":');
     expect(serialized).toContain('AI Glass'); // bounded display label in the requested product ranking
+    expectNoPrivacyCanaries(serialized);
     expect(payload).not.toHaveProperty('movement.rows');
   });
 
@@ -337,6 +353,7 @@ describe('AI insight generation', () => {
     expect(requestBody.messages[1].content).not.toContain('Private Customer');
     expect(requestBody.messages[1].content).not.toContain('secret-phone');
     expect(requestBody.messages[1].content).not.toContain('secret-address');
+    expectNoPrivacyCanaries(requestBody.messages[1].content);
     expect(result.source).toBe('hermes');
     expect(result.model).toBe('smartstockanalytics');
     expect(result.summary).toContain('latest chart interval');
