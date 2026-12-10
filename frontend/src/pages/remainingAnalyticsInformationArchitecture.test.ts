@@ -61,6 +61,12 @@ describe('remaining analytics information architecture', () => {
     expect(analytics).not.toContain('aiInsight.confidence');
   });
 
+  it('surfaces AI request failures as an accessible alert', () => {
+    expect(analytics).toContain("setAiInsightError(error instanceof Error ? error.message : 'The AI could not prepare the analytics summary. Please try again.');");
+    expect(analytics).toContain('{aiInsightError && <p role="alert"');
+    expect(analytics).toContain('if (requestId === aiInsightRequestRef.current) setAiInsightLoading(false);');
+  });
+
   it('debounces AI insight refreshes for delivery-date edits only', () => {
     expect(analytics).toContain('const aiInsightDateRangeRef = useRef({ fromDate, toDate });');
     expect(analytics).toContain('generateInsightsRef.current = generateInsights;');

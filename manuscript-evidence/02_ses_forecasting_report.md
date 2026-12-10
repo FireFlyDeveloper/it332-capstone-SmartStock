@@ -27,7 +27,7 @@ The chart and rolling baseline/WAPE implementation was committed locally as `d67
 ## Verification
 
 - Backend full suite: `npm test` from `backend/` — **48 files, 266 tests passed**.
-- Frontend full suite: `npm test` from `frontend/` — **17 files, 47 tests passed**.
+- Frontend full suite: `npm test` from `frontend/` — **17 files, 48 tests passed**.
 - Focused SES/backtest tests passed; PostgreSQL SQL behavior was checked through mocked-query tests only, not a live database.
 - Backend TypeScript build: `npm run build` from `backend/` — passed.
 - Frontend production build: `npm run build` from `frontend/` — passed with the existing warning that a minified bundle chunk exceeds 500 kB.
