@@ -43,8 +43,6 @@ describe('public tracking routes', () => {
     expect(res.status).toBe(200);
     const json = (await res.json()) as {
       referenceNumber: string;
-      customerName: string;
-      deliveryAddress: string;
       deliveryDate: string;
       orderStatus: string;
       paymentStatus: string;
@@ -64,8 +62,10 @@ describe('public tracking routes', () => {
         { name: 'Aluminum Frame', quantity: 1, unitPrice: 900, lineTotal: 900 },
       ],
     });
-    expect(json.customerName).toBe('Maria S.');
-    expect(json.deliveryAddress).toBe('Batangas, Philippines');
+    expect(json).not.toHaveProperty('customerName');
+    expect(json).not.toHaveProperty('deliveryAddress');
+    expect(JSON.stringify(json)).not.toContain('Maria Santos');
+    expect(JSON.stringify(json)).not.toContain('Unit 4, Glassram Building');
   });
 
   it('returns clean JSON 404 for an invalid reference', async () => {
@@ -75,7 +75,7 @@ describe('public tracking routes', () => {
     expect(await res.json()).toEqual({ error: 'tracking reference not found' });
   });
 
-  it('excludes phone, full address, internal ids, timestamps, and refund fields', async () => {
+  it('excludes customer PII, internal ids, timestamps, and refund fields', async () => {
     const order = createOrder({
       referenceNumber: 'SS-2026-00123',
       customerName: 'Juan Dela Cruz',
@@ -92,6 +92,8 @@ describe('public tracking routes', () => {
     const json = (await res.json()) as Record<string, unknown>;
     expect(json).not.toHaveProperty('id');
     expect(json).not.toHaveProperty('customerPhone');
+    expect(json).not.toHaveProperty('customerName');
+    expect(json).not.toHaveProperty('deliveryAddress');
     expect(json).not.toHaveProperty('createdAt');
     expect(json).not.toHaveProperty('updatedAt');
     expect(json).not.toHaveProperty('refundedAmount');
@@ -102,7 +104,6 @@ describe('public tracking routes', () => {
     expect(JSON.stringify(json)).not.toContain('123 Private Street');
     expect(JSON.stringify(json)).not.toContain('Barangay Secret');
     expect(JSON.stringify(json)).not.toContain('PRD-777');
-    expect(json.customerName).toBe('Juan D. C.');
-    expect(json.deliveryAddress).toBe('Manila, Philippines');
+    expect(JSON.stringify(json)).not.toContain('Juan Dela Cruz');
   });
 });

@@ -6,6 +6,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { generateTrackingReference } from './reference.js';
 import { isDbSyncActive } from '../db/syncState.js';
 import {
   createOrderDb,
@@ -74,7 +75,6 @@ export interface OrderUpdateInput {
 }
 
 const orders = new Map<string, Order>();
-let referenceSequence = 1;
 
 function paymentStatusFor(total: number, paidAmount: number): PaymentStatus {
   if (paidAmount <= 0) return 'unpaid';
@@ -83,11 +83,9 @@ function paymentStatusFor(total: number, paidAmount: number): PaymentStatus {
 }
 
 export function generateReferenceNumber(): string {
-  const year = new Date().getUTCFullYear();
   let reference = '';
   do {
-    reference = `SS-${year}-${String(referenceSequence).padStart(5, '0')}`;
-    referenceSequence += 1;
+    reference = generateTrackingReference();
   } while (findOrderByReference(reference));
   return reference;
 }
@@ -246,7 +244,6 @@ export function _upsertOrder(order: Order): void {
 
 export function _resetOrderStore(seed = true): void {
   orders.clear();
-  referenceSequence = 1;
   if (!seed) return;
 
   createOrder({

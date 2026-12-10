@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const database = vi.hoisted(() => ({ query: vi.fn(), available: true }));
+const database = vi.hoisted(() => ({ query: vi.fn(), connect: vi.fn(), available: true }));
 
 vi.mock('./client.js', () => ({
-  getPool: () => database.available ? { query: database.query } : null,
+  getPool: () => database.available ? { query: database.query, connect: database.connect } : null,
 }));
 
-import { listOrdersPageDb } from './postgresStore.js';
+import { createOrderWithInventoryDb, listOrdersPageDb } from './postgresStore.js';
 
 const order = (id: string, createdAt: string) => ({
   id,
@@ -79,5 +79,37 @@ describe('PostgreSQL Orders cursor query', () => {
       limit: 25, status: 'all', search: '', fromDate: null, toDate: null, cursorCreatedAt: null, cursorId: null,
     })).resolves.toBeNull();
     expect(database.query).not.toHaveBeenCalled();
+  });
+
+  it('uses an opaque random reference in the PostgreSQL order transaction', async () => {
+    const product = {
+      id: 'p1', sku: 'SKU-1', name: 'Glass', category: 'glass', unit: 'piece',
+      stock: 10, unit_price: '50', cost_price: '30', threshold: 2, status: 'active',
+    };
+    const clientQuery = vi.fn(async (sql: string, values: unknown[] = []) => {
+      if (sql.includes('SELECT * FROM products')) return { rows: [product] };
+      if (sql.includes('UPDATE products SET stock = stock -')) return { rows: [{ ...product, stock: 8 }] };
+      if (sql.includes('INSERT INTO orders')) {
+        return { rows: [{
+          id: values[0], order_no: values[1], customer_name: values[2], customer_phone: values[3],
+          delivery_address: values[4], delivery_date: values[5], items: values[6],
+          subtotal: values[7], total_amount: values[7], paid_amount: values[8],
+          payment_status: values[9], order_status: 'processing', refunded_amount: 0,
+          created_at: '2026-12-10T00:00:00.000Z', updated_at: '2026-12-10T00:00:00.000Z',
+        }] };
+      }
+      return { rows: [] };
+    });
+    database.connect.mockResolvedValue({ query: clientQuery, release: vi.fn() });
+
+    const result = await createOrderWithInventoryDb({
+      customerName: 'Customer', customerPhone: '', deliveryAddress: 'Pickup', deliveryDate: '2026-12-10',
+      items: [{ productId: 'p1', name: 'Glass', quantity: 2, unitPrice: 50 }], paidAmount: 0,
+    });
+
+    expect(result.order.referenceNumber).toMatch(/^SS-\d{4}-[A-F0-9]{24}$/);
+    const orderInsert = clientQuery.mock.calls.find(([sql]) => sql.includes('INSERT INTO orders'));
+    expect(orderInsert?.[1]?.[1]).toBe(result.order.referenceNumber);
+    expect(clientQuery.mock.calls.some(([sql]) => sql.includes('smartstock-order-reference'))).toBe(false);
   });
 });

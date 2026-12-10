@@ -4,6 +4,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { generateTrackingReference } from '../orders/reference.js';
 import type pg from 'pg';
 import { getPool } from './client.js';
 import { hasDatabaseUrl } from './config.js';
@@ -2198,13 +2199,7 @@ export async function createOrderDb(input: OrderCreateInput & { id?: string }): 
   if (!pool) throw new Error('Database unavailable');
 
   const id = input.id ?? `ORD-${randomUUID().slice(0, 8).toUpperCase()}`;
-  let referenceNumber = input.referenceNumber?.trim().toUpperCase();
-  if (!referenceNumber) {
-    const year = new Date().getUTCFullYear();
-    const { rows } = await pool.query('SELECT count(*)::int as count FROM orders');
-    const seq = (rows[0]?.count ?? 0) + 1;
-    referenceNumber = `SS-${year}-${String(seq).padStart(5, '0')}`;
-  }
+  const referenceNumber = input.referenceNumber?.trim().toUpperCase() || generateTrackingReference();
 
   const items = input.items.map((item) => ({
     productId: item.productId.trim(),
@@ -2252,16 +2247,7 @@ export async function createOrderWithInventoryDb(
 
   try {
     await client.query('BEGIN');
-    let referenceNumber = input.referenceNumber?.trim().toUpperCase();
-    if (!referenceNumber) {
-      await client.query("SELECT pg_advisory_xact_lock(hashtext('smartstock-order-reference'))");
-      const year = new Date().getUTCFullYear();
-      const { rows } = await client.query(
-        'SELECT count(*)::int AS count FROM orders WHERE order_no LIKE $1',
-        [`SS-${year}-%`],
-      );
-      referenceNumber = `SS-${year}-${String(Number(rows[0]?.count ?? 0) + 1).padStart(5, '0')}`;
-    }
+    const referenceNumber = input.referenceNumber?.trim().toUpperCase() || generateTrackingReference();
 
     const items: Order['items'] = [];
     const updatedProducts = new Map<string, Product>();

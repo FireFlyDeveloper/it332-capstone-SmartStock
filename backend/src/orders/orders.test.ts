@@ -162,7 +162,7 @@ describe('order routes', () => {
     const create = await app.request('/orders', {
       method: 'POST',
       headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-      body: JSON.stringify(validOrderPayload),
+      body: JSON.stringify({ ...validOrderPayload, referenceNumber: 'SS-2026-00001' }),
     });
     expect(create.status).toBe(201);
     const created = (await create.json()) as {
@@ -174,7 +174,8 @@ describe('order routes', () => {
       orderStatus: string;
       paymentStatus: string;
     };
-    expect(created.referenceNumber).toMatch(/^SS-\d{4}-\d{5}$/);
+    expect(created.referenceNumber).toMatch(/^SS-\d{4}-[A-F0-9]{24}$/);
+    expect(created.referenceNumber).not.toBe('SS-2026-00001');
     expect(created.subtotal).toBe(3400);
     expect(created.total).toBe(3400);
     expect(created.paidAmount).toBe(1000);

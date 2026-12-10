@@ -3,14 +3,12 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { 
   Search, 
   CheckCircle, 
-  Clock, 
-  User, 
-  ShoppingBag, 
-  Truck, 
-  Copy, 
-  Printer, 
-  MapPin, 
-  ShieldCheck, 
+  Clock,
+  ShoppingBag,
+  Truck,
+  Copy,
+  Printer,
+  ShieldCheck,
   RefreshCw, 
   AlertCircle
 } from 'lucide-react';
@@ -20,8 +18,6 @@ import { toast } from 'sonner';
 
 type PublicTrackingOrder = {
   referenceNumber: string;
-  customerName: string;
-  deliveryAddress: string;
   deliveryDate: string;
   orderStatus: 'processing' | 'in_transit' | 'delivered' | 'cancelled';
   paymentStatus: string;
@@ -280,29 +276,11 @@ export const TrackingPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Public-safe customer and address details */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
-                <div className="p-4 bg-[#f8fafc] rounded-2xl border border-slate-100 flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-indigo-50 text-[#4f46e5] flex items-center justify-center shrink-0">
-                    <User className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Recipient</p>
-                    <p className="font-extrabold text-slate-900 text-sm truncate">{order.customerName}</p>
-                  </div>
-                </div>
-
-                <div className="p-4 bg-[#f8fafc] rounded-2xl border border-slate-100 flex items-start gap-3 md:col-span-2">
-                  <div className="w-10 h-10 rounded-xl bg-indigo-50 text-[#4f46e5] flex items-center justify-center shrink-0">
-                    <MapPin className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Address on order</p>
-                    <p className="font-extrabold text-slate-900 text-sm">
-                      {order.deliveryAddress || 'Not provided'}
-                    </p>
-                  </div>
-                </div>
+              <div className="mt-6 flex items-start gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-4">
+                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
+                <p className="text-xs leading-relaxed text-slate-600">
+                  Recipient contact and delivery address details are not shown on public tracking pages.
+                </p>
               </div>
             </div>
 

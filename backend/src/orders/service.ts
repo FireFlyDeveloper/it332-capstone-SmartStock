@@ -112,13 +112,10 @@ function parseCreate(body: unknown): ServiceResult<OrderCreateInput> {
   const paidAmount = readNumber(input.paidAmount, 'paidAmount', false);
   if (!paidAmount.ok) return paidAmount as ServiceResult<OrderCreateInput>;
   if (paidAmount.data !== undefined && paidAmount.data < 0) return { ok: false, status: 400, error: 'paidAmount must be non-negative' };
-  const referenceNumber = readString(input.referenceNumber, 'referenceNumber', false);
-  if (!referenceNumber.ok) return referenceNumber as ServiceResult<OrderCreateInput>;
 
   return {
     ok: true,
     data: {
-      referenceNumber: referenceNumber.data,
       customerName: customerName.data,
       customerPhone: customerPhone.data,
       deliveryAddress: deliveryAddress.data,

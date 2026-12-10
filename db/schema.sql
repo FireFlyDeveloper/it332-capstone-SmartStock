@@ -346,7 +346,7 @@ CREATE INDEX IF NOT EXISTS idx_customers_type   ON customers (customer_type);
 --                          \-> cancelled
 CREATE TABLE IF NOT EXISTS orders (
     id            VARCHAR(64) PRIMARY KEY,
-    order_no      VARCHAR(32) UNIQUE NOT NULL,            -- "SS-2026-00001"
+    order_no      VARCHAR(32) UNIQUE NOT NULL,            -- generated format SS-YYYY-<24 hex chars> (96 random bits)
     customer_id   UUID        REFERENCES customers(id) ON DELETE SET NULL,
     branch_id     UUID        REFERENCES branches(id)  ON DELETE SET NULL,
     customer_name VARCHAR(160),
