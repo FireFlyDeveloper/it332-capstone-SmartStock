@@ -1,6 +1,6 @@
 # 07 — System verification (verified source slice)
 
-**Verification date:** 2026-12-10
+**Verification date:** 2026-12-11
 **Scope:** Dean comments 35, 42, 74–75, public tracking privacy and newly generated order-reference unpredictability, comment 91 movement/availability context, comments 90/122 forecast-history and low-stock policy, and code-level SES requirements in comments 105–109 and 111–120. This is a verified code/evidence slice, not a complete system verification or deployment certification.
 
 ## Comment 35 — Candidate database schema export
@@ -9,7 +9,20 @@ A schema-only export was captured from the local candidate PostgreSQL database t
 
 ## Comment 42 — Opening stock quantities
 
-No client opening-stock quantities were generated. The only identified database in this inspection is the SmartStock candidate volume, whose present stock balances are not verified as the client's opening baseline. The schema contains stock-movement history fields, but without an authenticated production target and source-to-record provenance, candidate values must not be represented as client opening stock. See `GAPS_AND_LIMITATIONS.md` for the required access/source confirmation.
+Read-only inspection on 2026-12-11 identified backend Compose project `it332-capstone-smartstock-candidate`, database `smartstock`, and PostgreSQL volume `smartstock-candidate-postgres-data`. The candidate contained 359 product rows (358 not soft-deleted; 39 had zero current stock). Its `inventory_policy_history` table contained 359 `baseline` events with `is_simulated = false`, one per product ID, all recorded on 2026-11-22. All 359 IDs joined to current products; none of the baseline `stock_after` quantities equaled the current product stock. The export query was:
+
+```sql
+SELECT product_id, stock_after, threshold_after, recorded_at, event_type, is_simulated
+FROM inventory_policy_history
+WHERE event_type = 'baseline' AND is_simulated IS FALSE
+ORDER BY product_id;
+```
+
+The `false` marker is not source authentication, and this candidate's data is not proven to be Glassram's client inventory.
+
+The exact first-recorded candidate baseline rows are exported in `manuscript-evidence/exports/candidate_first_recorded_stock_baseline.csv` (359 rows; product ID, baseline stock/threshold, timestamp, event type, simulation flag). The file is permission-restricted (`0600`). This export is **candidate system-history evidence only**, not verified client opening stock or physical inventory. No physical count sheet was available, so Comment 53 reconciliation remains open. See `GAPS_AND_LIMITATIONS.md`.
+
+The live candidate `products` table did not contain the source checkout's `unit_kind` column during this inspection; the migration/deployment state therefore remains unverified.
 
 ## Comment 74 — Public tracking privacy
 
