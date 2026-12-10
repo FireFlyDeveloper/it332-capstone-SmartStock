@@ -6,7 +6,7 @@
 
 ## Local implementation history
 
-The verified checkout is `/root/tmp/it332-capstone-SmartStock`, branch `feat/analytics-sold-listed-price`, at local HEAD `b4c8bf7f9ce8a0825609038a4cc6d11a540832d6` (`Test and document AI error-state handling`). The following commits are present in local history:
+The verified checkout is `/root/tmp/it332-capstone-SmartStock`, branch `feat/analytics-sold-listed-price`. The application/test snapshot most recently validated on December 10, 2026 is commit `b4c8bf7f9ce8a0825609038a4cc6d11a540832d6` (`Test and document AI error-state handling`). Later changes documented in this evidence package are documentation-only; no application code changed after that validated snapshot.
 
 | Commit | Recorded subject | Scope represented by commit subject/history |
 |---|---|---|
@@ -24,6 +24,8 @@ The verified checkout is `/root/tmp/it332-capstone-SmartStock`, branch `feat/ana
 | `2717329` | Debounce AI insight refreshes on date changes | Adds a trailing 500 ms refresh debounce on date-range edits only. |
 | `4bc0dd2` | Document AI insight cache refresh evidence | Records the existing data-aware cache behavior and manual-refresh limitation. |
 | `b4c8bf7` | Test and document AI error-state handling | Adds a source-contract regression for the accessible AI error state and updates evidence counts. |
+| `080c369` | Refresh SmartStock evidence commit history | Reconciles the traceability index and source-history note to the validated application/test snapshot. |
+| `a95f9e3` | Specify remaining SmartStock screenshot steps | Adds exact guarded manual steps for uncompleted AI failure, before/after, and deployed-configuration screenshots. |
 | `2af4273` | Add candidate database schema evidence | Adds a schema-only export explicitly scoped to the local candidate database. |
 | `abeb772` | Document SmartStock evidence and remaining gaps | Adds evidence index and provenance/limitation documentation. |
 | `233e35c` | Add AI provenance and test evidence bundle | Adds source-level prompt/config excerpts and explicit no-execution status records. |
