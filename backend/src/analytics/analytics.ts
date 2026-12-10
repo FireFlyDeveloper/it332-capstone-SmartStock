@@ -1054,6 +1054,8 @@ export interface DemandForecastBacktestPeriod {
   forecastQuantity: number | null;
   actualQuantity: number;
   absoluteError: number | null;
+  previousMonthForecastQuantity: number;
+  previousMonthAbsoluteError: number | null;
 }
 
 export interface DemandForecastBacktest {
@@ -1065,7 +1067,13 @@ export interface DemandForecastBacktest {
   salesDateBasis: 'delivered_order_created_month_utc';
   generatedAt: string;
   periods: DemandForecastBacktestPeriod[];
-  summary: { evaluatedMonths: number; meanAbsoluteError: number | null };
+  summary: {
+    evaluatedMonths: number;
+    totalActualQuantity: number;
+    meanAbsoluteError: number | null;
+    weightedAbsolutePercentageError: number | null;
+    previousMonthBaseline: { meanAbsoluteError: number | null; weightedAbsolutePercentageError: number | null };
+  };
 }
 
 export function buildDemandForecastBacktestFromMonthlyHistory(
@@ -1091,6 +1099,7 @@ export function buildDemandForecastBacktestFromMonthlyHistory(
     const forecastQuantity = positiveHistoryMonths >= 3
       ? simpleExponentialSmoothingForecast(history.map((entry) => entry.quantity)).forecast
       : null;
+    const previousMonthForecastQuantity = history.at(-1)?.quantity ?? 0;
     const actualQuantity = quantities.get(month) ?? 0;
     return {
       month,
@@ -1098,9 +1107,22 @@ export function buildDemandForecastBacktestFromMonthlyHistory(
       forecastQuantity,
       actualQuantity,
       absoluteError: forecastQuantity === null ? null : roundTwo(Math.abs(forecastQuantity - actualQuantity)),
+      previousMonthForecastQuantity,
+      previousMonthAbsoluteError: forecastQuantity === null ? null : roundTwo(Math.abs(previousMonthForecastQuantity - actualQuantity)),
     };
   });
-  const errors = periods.flatMap((period) => period.absoluteError === null ? [] : [period.absoluteError]);
+  // Compare SES and the previous-month-naive baseline over identical eligible targets.
+  const evaluatedPeriods = periods.filter((period) => period.forecastQuantity !== null && period.absoluteError !== null);
+  const errors = evaluatedPeriods.map((period) => period.absoluteError!);
+  const baselineErrors = evaluatedPeriods.map((period) => period.previousMonthAbsoluteError!);
+  const totalActualQuantity = evaluatedPeriods.reduce((sum, period) => sum + period.actualQuantity, 0);
+  // WAPE = total absolute error / total actual quantity; zero denominators stay unavailable.
+  const weightedAbsolutePercentageError = totalActualQuantity > 0
+    ? roundTwo(errors.reduce((sum, error) => sum + error, 0) / totalActualQuantity * 100)
+    : null;
+  const baselineWeightedAbsolutePercentageError = totalActualQuantity > 0
+    ? roundTwo(baselineErrors.reduce((sum, error) => sum + error, 0) / totalActualQuantity * 100)
+    : null;
   return {
     productId,
     method: 'simple_exponential_smoothing',
@@ -1112,7 +1134,13 @@ export function buildDemandForecastBacktestFromMonthlyHistory(
     periods,
     summary: {
       evaluatedMonths: errors.length,
+      totalActualQuantity: roundTwo(totalActualQuantity),
       meanAbsoluteError: errors.length ? roundTwo(errors.reduce((sum, value) => sum + value, 0) / errors.length) : null,
+      weightedAbsolutePercentageError,
+      previousMonthBaseline: {
+        meanAbsoluteError: baselineErrors.length ? roundTwo(baselineErrors.reduce((sum, value) => sum + value, 0) / baselineErrors.length) : null,
+        weightedAbsolutePercentageError: baselineWeightedAbsolutePercentageError,
+      },
     },
   };
 }

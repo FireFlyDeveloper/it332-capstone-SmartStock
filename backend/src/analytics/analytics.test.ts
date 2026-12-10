@@ -508,17 +508,25 @@ describe('analytics pure functions', () => {
     const result = buildDemandForecastBacktest(listOrders(), 'P1', 2, 3, new Date('2026-11-01T00:00:00.000Z'));
     expect(result).toMatchObject({ salesDateBasis: 'delivered_order_created_month_utc', alpha: 0.3, historyMonths: 3, minimumPositiveMonths: 3 });
     expect(result.periods).toEqual([
-      { month: '2026-09', positiveHistoryMonths: 3, forecastQuantity: 18.1, actualQuantity: 50, absoluteError: 31.9 },
-      { month: '2026-10', positiveHistoryMonths: 3, forecastQuantity: 31.1, actualQuantity: 40, absoluteError: 8.9 },
+      { month: '2026-09', positiveHistoryMonths: 3, forecastQuantity: 18.1, actualQuantity: 50, absoluteError: 31.9, previousMonthForecastQuantity: 30, previousMonthAbsoluteError: 20 },
+      { month: '2026-10', positiveHistoryMonths: 3, forecastQuantity: 31.1, actualQuantity: 40, absoluteError: 8.9, previousMonthForecastQuantity: 50, previousMonthAbsoluteError: 10 },
     ]);
-    expect(result.summary).toEqual({ evaluatedMonths: 2, meanAbsoluteError: 20.4 });
+    expect(result.summary).toEqual({
+      evaluatedMonths: 2,
+      totalActualQuantity: 90,
+      meanAbsoluteError: 20.4,
+      weightedAbsolutePercentageError: 45.33,
+      previousMonthBaseline: { meanAbsoluteError: 15, weightedAbsolutePercentageError: 33.33 },
+    });
 
     const changedTargetOnly = buildDemandForecastBacktestFromMonthlyHistory('P1', [
       { month: '2026-06', quantity: 10 }, { month: '2026-07', quantity: 20 }, { month: '2026-08', quantity: 30 },
       { month: '2026-09', quantity: 999 }, { month: '2026-10', quantity: 40 },
     ], 2, 3, new Date('2026-11-01T00:00:00.000Z'));
     expect(changedTargetOnly.periods[0].forecastQuantity).toBe(result.periods[0].forecastQuantity);
+    expect(changedTargetOnly.periods[0].previousMonthForecastQuantity).toBe(result.periods[0].previousMonthForecastQuantity);
     expect(changedTargetOnly.periods[0].actualQuantity).toBe(999);
+    expect(changedTargetOnly.periods[0].previousMonthAbsoluteError).toBe(969);
 
     const changedFutureOnly = buildDemandForecastBacktestFromMonthlyHistory('P1', [
       { month: '2026-06', quantity: 10 }, { month: '2026-07', quantity: 20 }, { month: '2026-08', quantity: 30 },
@@ -570,13 +578,47 @@ describe('analytics pure functions', () => {
     expect(forecast.forecastQuantity).toBe(1.81);
 
     const backtest = buildDemandForecastBacktest(listOrders(), 'P1', 1, 3, new Date('2026-10-01T00:00:00.000Z'));
-    expect(backtest.periods).toEqual([{ month: '2026-09', positiveHistoryMonths: 3, forecastQuantity: 1.81, actualQuantity: 0, absoluteError: 1.81 }]);
+    expect(backtest.periods).toEqual([{
+      month: '2026-09', positiveHistoryMonths: 3, forecastQuantity: 1.81, actualQuantity: 0, absoluteError: 1.81,
+      previousMonthForecastQuantity: 3, previousMonthAbsoluteError: 3,
+    }]);
   });
 
   it('does not report a backtest accuracy score when no test month has enough prior sales history', () => {
     const result = buildDemandForecastBacktestFromMonthlyHistory('P1', [], 2, 3, new Date('2026-11-01T00:00:00.000Z'));
     expect(result.periods.every((period) => period.forecastQuantity === null && period.absoluteError === null)).toBe(true);
-    expect(result.summary).toEqual({ evaluatedMonths: 0, meanAbsoluteError: null });
+    expect(result.summary).toEqual({
+      evaluatedMonths: 0,
+      totalActualQuantity: 0,
+      meanAbsoluteError: null,
+      weightedAbsolutePercentageError: null,
+      previousMonthBaseline: { meanAbsoluteError: null, weightedAbsolutePercentageError: null },
+    });
+  });
+
+  it('returns unavailable WAPE when all eligible target actuals sum to zero', () => {
+    const result = buildDemandForecastBacktestFromMonthlyHistory('P1', [
+      { month: '2026-06', quantity: 1 },
+      { month: '2026-07', quantity: 1 },
+      { month: '2026-08', quantity: 1 },
+      { month: '2026-09', quantity: 0 },
+    ], 1, 3, new Date('2026-10-01T00:00:00.000Z'));
+
+    expect(result.periods[0]).toMatchObject({
+      month: '2026-09',
+      forecastQuantity: 1,
+      actualQuantity: 0,
+      absoluteError: 1,
+      previousMonthForecastQuantity: 1,
+      previousMonthAbsoluteError: 1,
+    });
+    expect(result.summary).toEqual({
+      evaluatedMonths: 1,
+      totalActualQuantity: 0,
+      meanAbsoluteError: 1,
+      weightedAbsolutePercentageError: null,
+      previousMonthBaseline: { meanAbsoluteError: 1, weightedAbsolutePercentageError: null },
+    });
   });
 
   it('paginates only forecast rows with sufficient history using a stable name/id cursor', () => {
@@ -892,10 +934,21 @@ describe('analytics routes', () => {
     const headers = { authorization: 'Bearer ' + token };
     const res = await app.request(`/analytics/demand-forecast/backtest?productId=${encodeURIComponent(productId)}&months=2&historyMonths=3`, { headers });
     expect(res.status).toBe(200);
-    const body = await res.json() as { productId: string; method: string; alpha: number; periods: Array<{ month: string; forecastQuantity: number | null; actualQuantity: number; absoluteError: number | null }>; summary: { evaluatedMonths: number; meanAbsoluteError: number | null } };
+    const body = await res.json() as {
+      productId: string;
+      method: string;
+      alpha: number;
+      periods: Array<{ month: string; forecastQuantity: number | null; actualQuantity: number; absoluteError: number | null; previousMonthForecastQuantity: number; previousMonthAbsoluteError: number | null }>;
+      summary: { evaluatedMonths: number; totalActualQuantity: number; meanAbsoluteError: number | null; weightedAbsolutePercentageError: number | null; previousMonthBaseline: { meanAbsoluteError: number | null; weightedAbsolutePercentageError: number | null } };
+    };
     expect(body).toMatchObject({ productId, method: 'simple_exponential_smoothing', alpha: 0.3 });
     expect(body.periods).toHaveLength(2);
     expect(body.periods.every((period) => period.forecastQuantity === null || period.absoluteError === Math.abs(period.forecastQuantity - period.actualQuantity))).toBe(true);
+    expect(body.periods.every((period) => period.previousMonthForecastQuantity >= 0)).toBe(true);
+    expect(body.periods.every((period) => period.previousMonthAbsoluteError === null || Number.isFinite(period.previousMonthAbsoluteError))).toBe(true);
+    expect(body.summary.evaluatedMonths).toBe(body.periods.filter((period) => period.forecastQuantity !== null).length);
+    expect(Number.isFinite(body.summary.totalActualQuantity)).toBe(true);
+    expect(body.summary.weightedAbsolutePercentageError === null || Number.isFinite(body.summary.weightedAbsolutePercentageError)).toBe(true);
     expect((await app.request('/analytics/demand-forecast/backtest?productId=missing', { headers })).status).toBe(404);
     expect((await app.request(`/analytics/demand-forecast/backtest?productId=${encodeURIComponent(productId)}&months=13`, { headers })).status).toBe(400);
     expect((await app.request('/analytics/demand-forecast/backtest?months=2', { headers })).status).toBe(400);

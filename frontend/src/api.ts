@@ -138,7 +138,7 @@ export interface DailySalesSummary {
 export interface DemandForecastProduct {
   productId: string; sku: string; name: string; category: string; unit: string; currentStock: number; reorderPoint: number;
   price: number;
-  history: { month: string; quantity: number }[]; positiveMonths: number; forecastQuantity: number | null;
+  history: { month: string; quantity: number }[]; positiveMonths: number; currentMonthToDateQuantity: number; forecastQuantity: number | null;
   status: 'available' | 'insufficient_history'; stockCoverageDays: number | null; recommendedOrderQuantity: number | null;
   policyAssessment: 'below_reorder_point' | 'below_forecast' | 'adequate' | 'insufficient_history'
 }
@@ -479,6 +479,8 @@ export interface DemandForecastBacktestPeriod {
   forecastQuantity: number | null
   actualQuantity: number
   absoluteError: number | null
+  previousMonthForecastQuantity: number
+  previousMonthAbsoluteError: number | null
 }
 
 export interface DemandForecastBacktestResponse {
@@ -490,7 +492,13 @@ export interface DemandForecastBacktestResponse {
   salesDateBasis: 'delivered_order_created_month_utc'
   generatedAt: string
   periods: DemandForecastBacktestPeriod[]
-  summary: { evaluatedMonths: number; meanAbsoluteError: number | null }
+  summary: {
+    evaluatedMonths: number
+    totalActualQuantity: number
+    meanAbsoluteError: number | null
+    weightedAbsolutePercentageError: number | null
+    previousMonthBaseline: { meanAbsoluteError: number | null; weightedAbsolutePercentageError: number | null }
+  }
 }
 
 export function getDemandForecastBacktest(options: { productId: string; months?: number; historyMonths?: number }): Promise<DemandForecastBacktestResponse> {
