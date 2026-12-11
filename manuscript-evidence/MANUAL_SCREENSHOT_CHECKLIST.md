@@ -7,6 +7,7 @@
 - `screenshots/02_inventory_reference_labels.png` — authenticated local checkout UI, cropped to the Inventory table header; shows `Reference Cost` and `Reference Selling Price`, with no product rows or values.
 - `screenshots/03_reports_reference_estimate_title.png` — Reports card title `Inventory Value Estimate` only; no amount or report rows.
 - `screenshots/04_reports_disclaimer.png` — complete reference-price disclaimer, cropped without monetary values or business rows.
+- `screenshots/02_forecast_vs_actual_chart.png` — workbook-exported chart for the simulated 3-Month Historical Sales Dataset; this is calculation evidence, not an authenticated app screenshot or client-authentic result.
 
 ## Capture provenance and limits
 
@@ -24,7 +25,7 @@ The full numeric Reports view and client-derived exports were not saved because 
 4. A tracking screenshot only with a specifically approved QA reference; none was supplied, so no reference was guessed or requested.
 5. Full report/UI verification against an API build proven to match this checkout and an approved sanitized QA dataset.
 6. `screenshots/07_movement_availability.png` — route `http://127.0.0.1:5173/analytics`; after confirming the API build matches this checkout and using an approved sanitized QA dataset, capture the Movement by Product table with outbound units, current stock/restock point, availability badge, and movement-speed label visible. Do not substitute candidate or unverified client rows.
-7. `screenshots/02_updated_demand_forecasting.png` — route `http://127.0.0.1:5173/analytics`; capture the forecast section only after the backend build and data source are verified against this checkout and an approved dataset is available. `screenshots/02_forecast_vs_actual_chart.png` requires the client evaluation workbook to be generated from the same authenticated historical snapshot. Neither image was captured; do not use synthetic unit-test fixtures or the unverified candidate backend as client evidence.
+7. `screenshots/02_updated_demand_forecasting.png` — route `http://127.0.0.1:5173/analytics`; capture the live forecast section only after the backend build and data source are verified against this checkout and an approved dataset is available. `screenshots/02_forecast_vs_actual_chart.png` is an exported workbook chart for the 3-Month Historical Sales Dataset, not an authenticated app screenshot or client-authentic evidence. Neither authenticated application capture nor client-data forecast image was captured; do not substitute synthetic unit-test fixtures or the unverified candidate backend as client evidence.
 
 For any later capture, verify the final route and wait for SPA hydration. Inspect for credentials, PII, confidential records, and unverified values before saving. Store screenshots under this directory and label candidate-only UI evidence separately from client data and deployment evidence.
 

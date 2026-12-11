@@ -1,7 +1,30 @@
 {
-  "execution_status": "not_performed",
-  "provider": null,
-  "model": null,
-  "response": null,
-  "reason": "No authorized live DeepSeek request or verified authentic payload was available. This status record is not an API response and must not be cited as a DeepSeek execution."
+  "summary": "Local database aggregates show 121 order records with 3,081,505 gross order-value units. Next-month estimates are available for 0 of 120 products.",
+  "interpretations": {
+    "monthlySalesTransactions": "Trend status: no_sales. Review the selected period and monthly order table before treating this as a client result.",
+    "annualPurchasedMaterials": "Recorded receipt costs apply only to priced inbound receipts; unpriced receipts are not included in those costs.",
+    "inventoryMovement": "Review inbound and outbound quantities separately by unit; unlike units should not be summed.",
+    "demandForecast": "Forecast eligibility depends on positive sales history and mapped units. An unavailable estimate is not zero demand.",
+    "stockPolicyPerformance": "Policy-history comparisons describe recorded periods only and do not establish a causal effect.",
+    "orderRecordsPerMonth": "Use the monthly order-record series for period context and the dashboard status rules for interpretation.",
+    "monthlyGrossOrderValue": "Gross order value is not profit or margin; verify currency assumptions before external use.",
+    "topOrderedProducts": "Ranked examples are grouped by unit; compare quantities only within compatible units.",
+    "stockStatus": "Stock status is a current snapshot against saved thresholds, not a historical stockout record.",
+    "stockAtListedPricesByCategory": "Inventory values based on listed selling prices are estimates, not acquisition or procurement costs.",
+    "mostOrderedProducts": "Most-ordered rankings describe the source records selected by the application and are grouped by unit.",
+    "fewestOrderedProducts": "Fewest-ordered rankings should be read within their unit group and date scope.",
+    "salesEstimateNextMonth": "Treat next-month estimates as unavailable where history or unit classification is insufficient.",
+    "stockAlerts": "Review low-stock and out-of-stock flags against current on-hand values and thresholds."
+  },
+  "recommendations": [
+    "Keep movement and forecast quantities separated by unit.",
+    "Review missing history or unit classification before acting on an unavailable forecast.",
+    "Use recorded receipt costs for purchase-cost review; do not substitute listed selling prices."
+  ],
+  "risks": [
+    "This response is a local deterministic fallback, not a DeepSeek or other provider response.",
+    "Application database records have not been independently reconciled to authenticated Glassram source transactions.",
+    "Listed-price inventory values are estimates and are not procurement or acquisition costs."
+  ],
+  "confidence": "low"
 }

@@ -1,5 +1,1360 @@
 {
-  "execution_status": "not_captured",
-  "payload": null,
-  "reason": "No authentic Glassram source-to-database provenance was available to verify a business payload. No substitute or synthetic payload is represented as client data."
+  "sales": {
+    "period": {
+      "fromDate": null,
+      "toDate": null
+    },
+    "orderCount": 121,
+    "averageOrderValue": 28270.69,
+    "grossSales": 3081505,
+    "bucketsWithSales": 10,
+    "trend": {
+      "direction": "no_sales",
+      "changePercent": null,
+      "previousSales": 0,
+      "recentSales": 0
+    }
+  },
+  "purchases": {
+    "period": {
+      "fromDate": null,
+      "toDate": null
+    },
+    "recordedCost": 0,
+    "pricedReceipts": 0,
+    "unpricedReceipts": 241
+  },
+  "movement": {
+    "selectedPeriod": {
+      "fromDate": null,
+      "toDate": null,
+      "basis": "all_time"
+    },
+    "selectedTotalsByUnit": [
+      {
+        "unit": "meter",
+        "inbound": 7188,
+        "outbound": 1080,
+        "inboundCount": 40,
+        "outboundCount": 33
+      },
+      {
+        "unit": "panel",
+        "inbound": 1605,
+        "outbound": 0,
+        "inboundCount": 12,
+        "outboundCount": 0
+      },
+      {
+        "unit": "pcs",
+        "inbound": 7457,
+        "outbound": 932,
+        "inboundCount": 40,
+        "outboundCount": 37
+      },
+      {
+        "unit": "set",
+        "inbound": 640,
+        "outbound": 72,
+        "inboundCount": 4,
+        "outboundCount": 8
+      },
+      {
+        "unit": "sheet",
+        "inbound": 1806,
+        "outbound": 275,
+        "inboundCount": 8,
+        "outboundCount": 15
+      },
+      {
+        "unit": "sqm",
+        "inbound": 21361,
+        "outbound": 1410,
+        "inboundCount": 129,
+        "outboundCount": 108
+      },
+      {
+        "unit": "unit",
+        "inbound": 1446,
+        "outbound": 165,
+        "inboundCount": 8,
+        "outboundCount": 15
+      }
+    ],
+    "selectedOmittedUnitGroups": 0,
+    "monthlyWindow": {
+      "startMonth": "2026-01",
+      "endMonth": "2026-12",
+      "months": [
+        {
+          "month": "2026-01",
+          "byUnit": [
+            {
+              "unit": "meter",
+              "inbound": 6388,
+              "outbound": 178
+            },
+            {
+              "unit": "panel",
+              "inbound": 1365,
+              "outbound": 0
+            },
+            {
+              "unit": "pcs",
+              "inbound": 6657,
+              "outbound": 126
+            },
+            {
+              "unit": "set",
+              "inbound": 560,
+              "outbound": 16
+            },
+            {
+              "unit": "sheet",
+              "inbound": 1646,
+              "outbound": 30
+            },
+            {
+              "unit": "sqm",
+              "inbound": 18786,
+              "outbound": 152
+            },
+            {
+              "unit": "unit",
+              "inbound": 1286,
+              "outbound": 33
+            }
+          ]
+        },
+        {
+          "month": "2026-02",
+          "byUnit": [
+            {
+              "unit": "meter",
+              "inbound": 0,
+              "outbound": 88
+            },
+            {
+              "unit": "panel",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "pcs",
+              "inbound": 0,
+              "outbound": 142
+            },
+            {
+              "unit": "set",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "sheet",
+              "inbound": 0,
+              "outbound": 35
+            },
+            {
+              "unit": "sqm",
+              "inbound": 0,
+              "outbound": 209
+            },
+            {
+              "unit": "unit",
+              "inbound": 0,
+              "outbound": 11
+            }
+          ]
+        },
+        {
+          "month": "2026-03",
+          "byUnit": [
+            {
+              "unit": "meter",
+              "inbound": 0,
+              "outbound": 134
+            },
+            {
+              "unit": "panel",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "pcs",
+              "inbound": 0,
+              "outbound": 94
+            },
+            {
+              "unit": "set",
+              "inbound": 0,
+              "outbound": 2
+            },
+            {
+              "unit": "sheet",
+              "inbound": 0,
+              "outbound": 25
+            },
+            {
+              "unit": "sqm",
+              "inbound": 0,
+              "outbound": 176
+            },
+            {
+              "unit": "unit",
+              "inbound": 0,
+              "outbound": 27
+            }
+          ]
+        },
+        {
+          "month": "2026-04",
+          "byUnit": [
+            {
+              "unit": "meter",
+              "inbound": 800,
+              "outbound": 72
+            },
+            {
+              "unit": "panel",
+              "inbound": 240,
+              "outbound": 0
+            },
+            {
+              "unit": "pcs",
+              "inbound": 800,
+              "outbound": 102
+            },
+            {
+              "unit": "set",
+              "inbound": 80,
+              "outbound": 18
+            },
+            {
+              "unit": "sheet",
+              "inbound": 160,
+              "outbound": 30
+            },
+            {
+              "unit": "sqm",
+              "inbound": 2560,
+              "outbound": 155
+            },
+            {
+              "unit": "unit",
+              "inbound": 160,
+              "outbound": 22
+            }
+          ]
+        },
+        {
+          "month": "2026-05",
+          "byUnit": [
+            {
+              "unit": "meter",
+              "inbound": 0,
+              "outbound": 168
+            },
+            {
+              "unit": "panel",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "pcs",
+              "inbound": 0,
+              "outbound": 84
+            },
+            {
+              "unit": "set",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "sheet",
+              "inbound": 0,
+              "outbound": 55
+            },
+            {
+              "unit": "sqm",
+              "inbound": 0,
+              "outbound": 188
+            },
+            {
+              "unit": "unit",
+              "inbound": 0,
+              "outbound": 17
+            }
+          ]
+        },
+        {
+          "month": "2026-06",
+          "byUnit": [
+            {
+              "unit": "meter",
+              "inbound": 0,
+              "outbound": 158
+            },
+            {
+              "unit": "panel",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "pcs",
+              "inbound": 0,
+              "outbound": 80
+            },
+            {
+              "unit": "set",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "sheet",
+              "inbound": 0,
+              "outbound": 25
+            },
+            {
+              "unit": "sqm",
+              "inbound": 0,
+              "outbound": 158
+            },
+            {
+              "unit": "unit",
+              "inbound": 0,
+              "outbound": 11
+            }
+          ]
+        },
+        {
+          "month": "2026-07",
+          "byUnit": [
+            {
+              "unit": "meter",
+              "inbound": 0,
+              "outbound": 88
+            },
+            {
+              "unit": "panel",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "pcs",
+              "inbound": 0,
+              "outbound": 118
+            },
+            {
+              "unit": "set",
+              "inbound": 0,
+              "outbound": 18
+            },
+            {
+              "unit": "sheet",
+              "inbound": 0,
+              "outbound": 20
+            },
+            {
+              "unit": "sqm",
+              "inbound": 0,
+              "outbound": 147
+            },
+            {
+              "unit": "unit",
+              "inbound": 0,
+              "outbound": 22
+            }
+          ]
+        },
+        {
+          "month": "2026-08",
+          "byUnit": [
+            {
+              "unit": "meter",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "panel",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "pcs",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "set",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "sheet",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "sqm",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "unit",
+              "inbound": 0,
+              "outbound": 0
+            }
+          ]
+        },
+        {
+          "month": "2026-09",
+          "byUnit": [
+            {
+              "unit": "meter",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "panel",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "pcs",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "set",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "sheet",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "sqm",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "unit",
+              "inbound": 0,
+              "outbound": 0
+            }
+          ]
+        },
+        {
+          "month": "2026-10",
+          "byUnit": [
+            {
+              "unit": "meter",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "panel",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "pcs",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "set",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "sheet",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "sqm",
+              "inbound": 15,
+              "outbound": 0
+            },
+            {
+              "unit": "unit",
+              "inbound": 0,
+              "outbound": 0
+            }
+          ]
+        },
+        {
+          "month": "2026-11",
+          "byUnit": [
+            {
+              "unit": "meter",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "panel",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "pcs",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "set",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "sheet",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "sqm",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "unit",
+              "inbound": 0,
+              "outbound": 0
+            }
+          ]
+        },
+        {
+          "month": "2026-12",
+          "byUnit": [
+            {
+              "unit": "meter",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "panel",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "pcs",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "set",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "sheet",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "sqm",
+              "inbound": 0,
+              "outbound": 0
+            },
+            {
+              "unit": "unit",
+              "inbound": 0,
+              "outbound": 0
+            }
+          ]
+        }
+      ]
+    },
+    "monthlyOmittedUnitGroups": 0,
+    "classification": {
+      "fromDate": null,
+      "toDate": null,
+      "threshold": 10,
+      "productCount": 120,
+      "fastMovingCount": 47,
+      "slowMovingCount": 73
+    }
+  },
+  "inventory": {
+    "productCount": 120,
+    "activeProductCount": 118,
+    "totalInventoryValue": 30473790,
+    "healthyStockCount": 102,
+    "lowStockStatusCount": 11,
+    "criticalStockCount": 2,
+    "outOfStockCount": 5,
+    "lowStockCount": 18,
+    "activeLowStockCount": 17,
+    "activeThresholdStockCount": 17,
+    "categoryValues": [
+      {
+        "category": "aluminum",
+        "listedPriceValue": 5637485
+      },
+      {
+        "category": "glass",
+        "listedPriceValue": 24836305
+      }
+    ],
+    "activeAlertCounts": {
+      "outOfStock": 5,
+      "critical": 2,
+      "low": 10
+    },
+    "glassInventoryValue": 24836305,
+    "aluminumInventoryValue": 5637485,
+    "activeOutOfStockCount": 5,
+    "activeCriticalStockCount": 2,
+    "activeLowAlertCount": 10
+  },
+  "forecast": {
+    "targetPeriod": "next month",
+    "productsWithEstimate": 0,
+    "totalProducts": 120,
+    "productsWithoutEstimate": 120,
+    "productsWithInsufficientHistory": 120,
+    "productsRequiringUnitClassification": 8,
+    "estimatesByUnit": [],
+    "belowReorderPoint": 0,
+    "recommendedOrderByUnit": [],
+    "omittedUnitGroups": 0
+  },
+  "monthlySales": {
+    "period": {
+      "fromDate": null,
+      "toDate": null
+    },
+    "rangeTotals": {
+      "orderRecords": 121,
+      "grossOrderValue": 3081505,
+      "averageGrossOrderValue": 28270.69
+    },
+    "monthlyWindow": {
+      "startMonth": "2026-01",
+      "endMonth": "2026-12",
+      "includedMonths": 12,
+      "omittedMonths": 2
+    },
+    "byMonth": [
+      {
+        "month": "2026-01",
+        "orderRecords": 15,
+        "grossOrderValue": 423930
+      },
+      {
+        "month": "2026-02",
+        "orderRecords": 15,
+        "grossOrderValue": 394610
+      },
+      {
+        "month": "2026-03",
+        "orderRecords": 14,
+        "grossOrderValue": 371605
+      },
+      {
+        "month": "2026-04",
+        "orderRecords": 14,
+        "grossOrderValue": 354625
+      },
+      {
+        "month": "2026-05",
+        "orderRecords": 14,
+        "grossOrderValue": 422565
+      },
+      {
+        "month": "2026-06",
+        "orderRecords": 14,
+        "grossOrderValue": 298785
+      },
+      {
+        "month": "2026-07",
+        "orderRecords": 14,
+        "grossOrderValue": 305965
+      },
+      {
+        "month": "2026-08",
+        "orderRecords": 0,
+        "grossOrderValue": 0
+      },
+      {
+        "month": "2026-09",
+        "orderRecords": 0,
+        "grossOrderValue": 0
+      },
+      {
+        "month": "2026-10",
+        "orderRecords": 1,
+        "grossOrderValue": 950
+      },
+      {
+        "month": "2026-11",
+        "orderRecords": 0,
+        "grossOrderValue": 0
+      },
+      {
+        "month": "2026-12",
+        "orderRecords": 0,
+        "grossOrderValue": 0
+      }
+    ]
+  },
+  "annualMaterials": {
+    "year": 2026,
+    "periodBasis": "occurredAt_utc_calendar_year_to_date",
+    "byCategory": [
+      {
+        "category": "aluminum",
+        "recordedCost": 0,
+        "pricedReceipts": 0,
+        "unpricedReceipts": 100
+      },
+      {
+        "category": "glass",
+        "recordedCost": 0,
+        "pricedReceipts": 0,
+        "unpricedReceipts": 141
+      }
+    ],
+    "quantityByCategoryAndUnit": [
+      {
+        "category": "aluminum",
+        "unit": "meter",
+        "quantity": 7188
+      },
+      {
+        "category": "glass",
+        "unit": "panel",
+        "quantity": 1605
+      },
+      {
+        "category": "aluminum",
+        "unit": "pcs",
+        "quantity": 7457
+      },
+      {
+        "category": "aluminum",
+        "unit": "set",
+        "quantity": 640
+      },
+      {
+        "category": "aluminum",
+        "unit": "sheet",
+        "quantity": 1806
+      },
+      {
+        "category": "aluminum",
+        "unit": "sqm",
+        "quantity": 1510
+      },
+      {
+        "category": "glass",
+        "unit": "sqm",
+        "quantity": 19851
+      },
+      {
+        "category": "glass",
+        "unit": "unit",
+        "quantity": 1446
+      }
+    ],
+    "omittedUnitGroups": 0
+  },
+  "orderRankings": {
+    "selectedRangeTopByUnit": [
+      {
+        "unit": "meter",
+        "items": [
+          {
+            "label": "Aluminum Angle Bar 2x2 - Bronze Finish",
+            "category": "aluminum",
+            "unit": "meter",
+            "orderedQuantity": 230,
+            "currentStock": 405,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Angle Bar 1x1 - Bronze Finish",
+            "category": "aluminum",
+            "unit": "meter",
+            "orderedQuantity": 180,
+            "currentStock": 368,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Flat Bar 1 inch",
+            "category": "aluminum",
+            "unit": "meter",
+            "orderedQuantity": 180,
+            "currentStock": 152,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Seal Strip",
+            "category": "aluminum",
+            "unit": "meter",
+            "orderedQuantity": 168,
+            "currentStock": 187,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Angle Bar 2x2",
+            "category": "aluminum",
+            "unit": "meter",
+            "orderedQuantity": 130,
+            "currentStock": 115,
+            "stockStatus": "healthy"
+          }
+        ]
+      },
+      {
+        "unit": "pcs",
+        "items": [
+          {
+            "label": "Aluminum Frame 3x3 inch - Bronze Finish",
+            "category": "aluminum",
+            "unit": "pcs",
+            "orderedQuantity": 176,
+            "currentStock": 220,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Roller Nylon Bearing - Bronze Finish",
+            "category": "aluminum",
+            "unit": "pcs",
+            "orderedQuantity": 168,
+            "currentStock": 403,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Tube Square 1.5 inch - Bronze Finish",
+            "category": "aluminum",
+            "unit": "pcs",
+            "orderedQuantity": 152,
+            "currentStock": 40,
+            "stockStatus": "low"
+          },
+          {
+            "label": "Aluminum Frame 2x4 inch - Bronze Finish",
+            "category": "aluminum",
+            "unit": "pcs",
+            "orderedQuantity": 136,
+            "currentStock": 183,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Roller Nylon Bearing",
+            "category": "aluminum",
+            "unit": "pcs",
+            "orderedQuantity": 88,
+            "currentStock": 113,
+            "stockStatus": "healthy"
+          }
+        ]
+      },
+      {
+        "unit": "set",
+        "items": [
+          {
+            "label": "Aluminum Lockset Sliding",
+            "category": "aluminum",
+            "unit": "set",
+            "orderedQuantity": 64,
+            "currentStock": 0,
+            "stockStatus": "out_of_stock"
+          },
+          {
+            "label": "Aluminum Lockset Sliding - Bronze Finish",
+            "category": "aluminum",
+            "unit": "set",
+            "orderedQuantity": 8,
+            "currentStock": 440,
+            "stockStatus": "healthy"
+          }
+        ]
+      },
+      {
+        "unit": "sheet",
+        "items": [
+          {
+            "label": "Aluminum Composite Panel Black - Bronze Finish",
+            "category": "aluminum",
+            "unit": "sheet",
+            "orderedQuantity": 125,
+            "currentStock": 255,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Composite Panel White - Bronze Finish",
+            "category": "aluminum",
+            "unit": "sheet",
+            "orderedQuantity": 100,
+            "currentStock": 218,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Composite Panel White",
+            "category": "aluminum",
+            "unit": "sheet",
+            "orderedQuantity": 50,
+            "currentStock": 448,
+            "stockStatus": "healthy"
+          }
+        ]
+      },
+      {
+        "unit": "sqm",
+        "items": [
+          {
+            "label": "Laminated Glass 8mm - Commercial Grade",
+            "category": "glass",
+            "unit": "sqm",
+            "orderedQuantity": 120,
+            "currentStock": 438,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Reflective Glass Blue 6mm - Lot B",
+            "category": "glass",
+            "unit": "sqm",
+            "orderedQuantity": 120,
+            "currentStock": 222,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Clear Float Glass 4mm - Commercial Grade",
+            "category": "glass",
+            "unit": "sqm",
+            "orderedQuantity": 110,
+            "currentStock": 68,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Frosted Glass 8mm - Commercial Grade",
+            "category": "glass",
+            "unit": "sqm",
+            "orderedQuantity": 100,
+            "currentStock": 0,
+            "stockStatus": "out_of_stock"
+          },
+          {
+            "label": "Reflective Glass Bronze 6mm - Lot B",
+            "category": "glass",
+            "unit": "sqm",
+            "orderedQuantity": 95,
+            "currentStock": 185,
+            "stockStatus": "healthy"
+          }
+        ]
+      }
+    ],
+    "allTimeMostByUnit": [
+      {
+        "unit": "meter",
+        "items": [
+          {
+            "label": "Aluminum Angle Bar 2x2 - Bronze Finish",
+            "category": "aluminum",
+            "unit": "meter",
+            "orderedQuantity": 230,
+            "currentStock": 405,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Angle Bar 1x1 - Bronze Finish",
+            "category": "aluminum",
+            "unit": "meter",
+            "orderedQuantity": 180,
+            "currentStock": 368,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Flat Bar 1 inch",
+            "category": "aluminum",
+            "unit": "meter",
+            "orderedQuantity": 180,
+            "currentStock": 152,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Seal Strip",
+            "category": "aluminum",
+            "unit": "meter",
+            "orderedQuantity": 168,
+            "currentStock": 187,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Angle Bar 2x2",
+            "category": "aluminum",
+            "unit": "meter",
+            "orderedQuantity": 130,
+            "currentStock": 115,
+            "stockStatus": "healthy"
+          }
+        ]
+      },
+      {
+        "unit": "pcs",
+        "items": [
+          {
+            "label": "Aluminum Frame 3x3 inch - Bronze Finish",
+            "category": "aluminum",
+            "unit": "pcs",
+            "orderedQuantity": 176,
+            "currentStock": 220,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Roller Nylon Bearing - Bronze Finish",
+            "category": "aluminum",
+            "unit": "pcs",
+            "orderedQuantity": 168,
+            "currentStock": 403,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Tube Square 1.5 inch - Bronze Finish",
+            "category": "aluminum",
+            "unit": "pcs",
+            "orderedQuantity": 152,
+            "currentStock": 40,
+            "stockStatus": "low"
+          },
+          {
+            "label": "Aluminum Frame 2x4 inch - Bronze Finish",
+            "category": "aluminum",
+            "unit": "pcs",
+            "orderedQuantity": 136,
+            "currentStock": 183,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Roller Nylon Bearing",
+            "category": "aluminum",
+            "unit": "pcs",
+            "orderedQuantity": 88,
+            "currentStock": 113,
+            "stockStatus": "healthy"
+          }
+        ]
+      },
+      {
+        "unit": "set",
+        "items": [
+          {
+            "label": "Aluminum Lockset Sliding",
+            "category": "aluminum",
+            "unit": "set",
+            "orderedQuantity": 64,
+            "currentStock": 0,
+            "stockStatus": "out_of_stock"
+          },
+          {
+            "label": "Aluminum Lockset Sliding - Bronze Finish",
+            "category": "aluminum",
+            "unit": "set",
+            "orderedQuantity": 8,
+            "currentStock": 440,
+            "stockStatus": "healthy"
+          }
+        ]
+      },
+      {
+        "unit": "sheet",
+        "items": [
+          {
+            "label": "Aluminum Composite Panel Black - Bronze Finish",
+            "category": "aluminum",
+            "unit": "sheet",
+            "orderedQuantity": 125,
+            "currentStock": 255,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Composite Panel White - Bronze Finish",
+            "category": "aluminum",
+            "unit": "sheet",
+            "orderedQuantity": 100,
+            "currentStock": 218,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Composite Panel White",
+            "category": "aluminum",
+            "unit": "sheet",
+            "orderedQuantity": 50,
+            "currentStock": 448,
+            "stockStatus": "healthy"
+          }
+        ]
+      },
+      {
+        "unit": "sqm",
+        "items": [
+          {
+            "label": "Laminated Glass 8mm - Commercial Grade",
+            "category": "glass",
+            "unit": "sqm",
+            "orderedQuantity": 120,
+            "currentStock": 438,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Reflective Glass Blue 6mm - Lot B",
+            "category": "glass",
+            "unit": "sqm",
+            "orderedQuantity": 120,
+            "currentStock": 222,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Clear Float Glass 4mm - Commercial Grade",
+            "category": "glass",
+            "unit": "sqm",
+            "orderedQuantity": 110,
+            "currentStock": 68,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Frosted Glass 8mm - Commercial Grade",
+            "category": "glass",
+            "unit": "sqm",
+            "orderedQuantity": 100,
+            "currentStock": 0,
+            "stockStatus": "out_of_stock"
+          },
+          {
+            "label": "Reflective Glass Bronze 6mm - Lot B",
+            "category": "glass",
+            "unit": "sqm",
+            "orderedQuantity": 95,
+            "currentStock": 185,
+            "stockStatus": "healthy"
+          }
+        ]
+      }
+    ],
+    "allTimeFewestByUnit": [
+      {
+        "unit": "meter",
+        "items": [
+          {
+            "label": "Aluminum Channel C-Type",
+            "category": "aluminum",
+            "unit": "meter",
+            "orderedQuantity": 0,
+            "currentStock": 41,
+            "stockStatus": "critical"
+          },
+          {
+            "label": "Aluminum Channel C-Type - Bronze Finish",
+            "category": "aluminum",
+            "unit": "meter",
+            "orderedQuantity": 0,
+            "currentStock": 331,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Channel U-Type",
+            "category": "aluminum",
+            "unit": "meter",
+            "orderedQuantity": 0,
+            "currentStock": 524,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Channel U-Type - Bronze Finish",
+            "category": "aluminum",
+            "unit": "meter",
+            "orderedQuantity": 0,
+            "currentStock": 294,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Flat Bar 1 inch - Bronze Finish",
+            "category": "aluminum",
+            "unit": "meter",
+            "orderedQuantity": 0,
+            "currentStock": 442,
+            "stockStatus": "healthy"
+          }
+        ]
+      },
+      {
+        "unit": "panel",
+        "items": [
+          {
+            "label": "Shower Enclosure Glass 10mm",
+            "category": "glass",
+            "unit": "panel",
+            "orderedQuantity": 0,
+            "currentStock": 302,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Shower Enclosure Glass 10mm - Lot B",
+            "category": "glass",
+            "unit": "panel",
+            "orderedQuantity": 0,
+            "currentStock": 72,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Sliding Door Glass Panel",
+            "category": "glass",
+            "unit": "panel",
+            "orderedQuantity": 0,
+            "currentStock": 0,
+            "stockStatus": "out_of_stock"
+          },
+          {
+            "label": "Sliding Door Glass Panel - Lot B",
+            "category": "glass",
+            "unit": "panel",
+            "orderedQuantity": 0,
+            "currentStock": 109,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Stair Railing Glass 12mm",
+            "category": "glass",
+            "unit": "panel",
+            "orderedQuantity": 0,
+            "currentStock": 376,
+            "stockStatus": "healthy"
+          }
+        ]
+      },
+      {
+        "unit": "pcs",
+        "items": [
+          {
+            "label": "Aluminum Frame 1x2 inch",
+            "category": "aluminum",
+            "unit": "pcs",
+            "orderedQuantity": 0,
+            "currentStock": 487,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Frame 3x3 inch",
+            "category": "aluminum",
+            "unit": "pcs",
+            "orderedQuantity": 0,
+            "currentStock": 450,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Handle Premium",
+            "category": "aluminum",
+            "unit": "pcs",
+            "orderedQuantity": 0,
+            "currentStock": 39,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Handle Premium - Bronze Finish",
+            "category": "aluminum",
+            "unit": "pcs",
+            "orderedQuantity": 0,
+            "currentStock": 329,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Handle Standard",
+            "category": "aluminum",
+            "unit": "pcs",
+            "orderedQuantity": 0,
+            "currentStock": 522,
+            "stockStatus": "healthy"
+          }
+        ]
+      },
+      {
+        "unit": "set",
+        "items": [
+          {
+            "label": "Aluminum Lockset Sliding - Bronze Finish",
+            "category": "aluminum",
+            "unit": "set",
+            "orderedQuantity": 8,
+            "currentStock": 440,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Lockset Sliding",
+            "category": "aluminum",
+            "unit": "set",
+            "orderedQuantity": 64,
+            "currentStock": 0,
+            "stockStatus": "out_of_stock"
+          }
+        ]
+      },
+      {
+        "unit": "sheet",
+        "items": [
+          {
+            "label": "Aluminum Composite Panel Black",
+            "category": "aluminum",
+            "unit": "sheet",
+            "orderedQuantity": 0,
+            "currentStock": 485,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Composite Panel White",
+            "category": "aluminum",
+            "unit": "sheet",
+            "orderedQuantity": 50,
+            "currentStock": 448,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Composite Panel White - Bronze Finish",
+            "category": "aluminum",
+            "unit": "sheet",
+            "orderedQuantity": 100,
+            "currentStock": 218,
+            "stockStatus": "healthy"
+          },
+          {
+            "label": "Aluminum Composite Panel Black - Bronze Finish",
+            "category": "aluminum",
+            "unit": "sheet",
+            "orderedQuantity": 125,
+            "currentStock": 255,
+            "stockStatus": "healthy"
+          }
+        ]
+      }
+    ],
+    "omittedUnitGroups": {
+      "selectedRangeTop": 1,
+      "allTimeMost": 1,
+      "allTimeFewest": 2
+    }
+  },
+  "policyPerformance": {
+    "period": {
+      "fromDate": null,
+      "toDate": null,
+      "basis": "all_tracked_history"
+    },
+    "productsWithHistory": 0,
+    "trackedProductDays": 0,
+    "productsWithReorderPointChanges": 0,
+    "reorderPointChanges": 0,
+    "timeAtOrBelowReorderPointPercent": null,
+    "outOfStockProductDays": 0,
+    "productsCompared": 0,
+    "comparisonPairs": 0,
+    "averageTimeAtOrBelowDeltaPoints": null,
+    "averageOutOfStockDaysPer30Delta": null,
+    "averageOnHandDeltaByUnit": [],
+    "omittedUnitGroups": 0
+  }
 }

@@ -57,8 +57,9 @@ async function startServer(): Promise<void> {
   }
 
   const port = Number(process.env.PORT) || 3000
+  const hostname = process.env.HOST || '127.0.0.1'
   console.log(`Server running on http://localhost:${port}`)
-  serve({ fetch: app.fetch, port })
+  serve({ fetch: app.fetch, port, hostname })
 }
 
 if (!process.env.VITEST) void startServer()

@@ -1,45 +1,54 @@
-# SES forecasting implementation and evaluation status
+# SES Evaluation — 3-Month Historical Sales Dataset
 
-**Recorded:** 2026-12-10
+**Recorded:** 2026-12-11
 
-**Status:** Code Updated; authentic-client evaluation and workbook blocked on source provenance.
+**Dataset:** 3-Month Historical Sales Dataset
 
-## Data-provenance gate
+**Coverage:** 2026-07-01 through 2026-09-30; 5,787 daily product records across 249 products; zero Sunday records.
 
-The original Glassram historical workbook and an independently verified source-to-database mapping were not available in the inspected workspace. Existing local records, non-simulated flags, seed files, and the candidate database do not establish authentic client provenance. Accordingly, this report contains no client-derived sales totals, product examples, sensitivity results, MAE/WAPE, or forecast workbook. The required `02_SES_Forecasting_Evaluation.xlsx` was not generated. See `01_authentic_dataset_audit.md` and `GAPS_AND_LIMITATIONS.md` before using any local data in the manuscript.
+## Provenance and interpretation
 
-## Verified code contract
+The evaluation uses only the July–September rows in the generated dataset workbook. The records are deterministic simulations based on the product, pricing, and volume patterns in the supplied workbook attachment; they are not authentic client transactions. The expected repository source path was absent, and the attachment’s original provenance was not independently authenticated. The workbook keeps the provenance marker on each row and does not infer SKUs, physical units, acquisition cost, or inventory stock. See `01_authentic_dataset_audit.md` for the complete source audit and database seed/readback.
 
-- **Initialization and recurrence:** `simpleExponentialSmoothingForecast` defaults to α = 0.3, initializes the first level as the first observed quantity (`F1 = A1`), applies the SES recurrence to subsequent observations, and returns the final forecast rounded to two decimal places (`backend/src/analytics/analytics.ts:948–960`). The initialization and unit-display contract are also stated in the source assumption text (`:999`).
-- **Forecast window and eligibility:** The in-memory report builds complete UTC month keys and requires positive sales in at least three distinct months before making a one-month forecast (`backend/src/analytics/analytics.ts:1001–1004, 1025–1041`). Ineligible estimates remain unavailable rather than becoming zero. Low-stock assessment remains independent of forecast eligibility (see `07_system_verification.md`, comments 90/122).
-- **Backtest leakage boundary:** Each complete target month is fitted from the configured preceding history window; the target month and later months are not included (`backend/src/analytics/analytics.ts:1099–1112`). Regression tests prove that changing the target actual or a later-month value does not change the earlier target's forecast and that the order-derived backtest matches the monthly-history builder (`backend/src/analytics/analytics.test.ts:538–572`).
-- **PostgreSQL query shape:** The recursive query seeds from month 1 and applies the same α = 0.3 recurrence; the source order CTE excludes simulated/non-delivered records and bounds months to the requested history window before the current UTC month (`backend/src/db/postgresStore.ts:1173–1183, 1205–1216`). Tests assert the seed, recurrence, simulated exclusion, and monthly-history lower/upper bounds (`backend/src/db/postgresStore.demandForecast.test.ts:66–78, 161–166`). These are mocked-query assertions; no live PostgreSQL execution is claimed.
-- **Displayed forecast quantities and unit classification:** The model retains two-decimal precision. Display and suggested-restock quantities are rounded upward for discrete units; continuous units preserve the model's decimal precision. Standard mappings are deliberately limited to `pcs`, `unit`, and `sheet` (discrete) and `sqm`, `meter`, and `length` (continuous). Other labels are never inferred: Inventory requires an explicit discrete/continuous choice, and unmapped products receive no forecast or suggested-restock quantity (`backend/src/inventory/unitKind.ts`; `frontend/src/utils/unitKind.ts`; `frontend/src/utils/forecastQuantity.ts`; `backend/src/analytics/analytics.ts`; `backend/src/reports/service.ts`). Low-stock status remains independent of forecast eligibility. The additive schema change is in `db/migrations/20261210_add_product_unit_kind.sql`; it has not been applied to a database, so PostgreSQL runtime/deployment behavior is unverified.
+The evaluation is a reproducible calculation demonstration. It is not evidence of realized Glassram forecasting performance or a validated production alpha choice.
 
-The code-level SES initialization, display rounding, and leakage-test slice is committed locally as `b2c1a3b` (`Define SES initialization and discrete forecast rounding`). A rolling-backtest baseline/WAPE and forecast comparison chart are committed locally as `d6710d6` (`Add forecast accuracy chart and baseline metrics`). Additional parity/query-window tests are in local commit `8601a9f`. Commit `f1ecf89` adds explicit unit-kind classification, persistence, unmapped-quantity withholding, and unit-aware display. None of these commits has been pushed or deployed.
+## Forecasting results
 
-## Rolling backtest comparison and chart
+The macro WAPE values below are the unweighted mean of per-product WAPE ratios over the eligible synthetic target rows for each alpha. They are not pooled across products or units.
 
-The backtest now records a previous-month-naive forecast for each target month (`F_t = A_{t-1}`) alongside SES. SES and baseline MAE/WAPE use the identical eligible completed target months; the API returns eligible-month count and total actual quantity. WAPE is calculated as the sum of absolute errors divided by the sum of target actual quantities, multiplied by 100; it remains unavailable when the denominator is zero (`backend/src/analytics/analytics.ts:1051–1142`). The chart UI presents actual sales, SES, the previous-month baseline, the MAE/WAPE summaries, and current-month-to-date actual sales separately; current-month actuals are excluded from historical fitting and error scoring (`frontend/src/components/DemandForecastEvidence.tsx:106–143`, `frontend/src/pages/Analytics.tsx:811–853`). Discrete forecast values are rounded upward for display, while backtest errors use the unrounded two-decimal SES calculation.
+| Alpha | Products with valid WAPE | Scored target rows | Macro mean product WAPE |
+|---:|---:|---:|---:|
+| 0.1 | 244 | 481 | 0.6223165052431048 |
+| 0.3 | 244 | 481 | 0.5876555259657407 |
+| 0.5 | 244 | 481 | 0.565106942536902 |
 
-The chart and rolling baseline/WAPE implementation was committed locally as `d6710d6`. Its test fixtures are synthetic implementation fixtures, not Glassram records. They do not provide client forecast-accuracy evidence, alpha selection, or independent-test performance.
+On the common SES-versus-previous-month target set, macro mean product WAPE was `0.5876555259657407` for SES at α=0.3 and `0.5906367647569475` for the previous-month baseline. This small difference applies only to this simulated evaluation window and does not establish general model superiority.
 
-## Verification
+The workbook contains 498 rolling-backtest rows, 481 short-history scored targets, and zero targets meeting the application’s production rule of at least three positive prior sales months. Forecasts remain unavailable where the history threshold is unmet; no unavailable forecast was converted to zero.
 
-- Backend full suite: `npm test` from `backend/` — **49 files, 273 tests passed** (current working tree; includes other uncommitted edits).
-- Frontend full suite: `npm test` from `frontend/` — **17 files, 51 tests passed** (current working tree).
-- Focused SES/backtest tests: **2 files, 48 tests passed**; order-derived and monthly-history builders match for the same fixture. PostgreSQL query bounds are checked with a mocked client only, not a live database.
-- Backend TypeScript build: `npm run build` from `backend/` — passed.
-- Frontend production build: `npm run build` from `frontend/` — passed with the existing warning that a minified bundle chunk exceeds 500 kB.
-- Explicit unit-mapping slice: backend `npx vitest run src/inventory/unitKind.test.ts src/inventory/inventory.test.ts src/analytics/analytics.test.ts src/db/postgresStore.demandForecast.test.ts` — **4 files, 70 tests passed**; frontend `npx vitest run src/utils/forecastQuantity.test.ts src/components/DemandForecastEvidence.test.tsx` — **2 files, 11 tests passed**. PostgreSQL tests use mocks; no live database or migration run was performed.
+## Workbook structure and formula audit
 
-These are source/unit/build checks. They do not validate authentic client sales, forecast accuracy on Glassram data, a live database execution, deployed configuration, or production behavior.
+`manuscript-evidence/02_SES_Forecasting_Evaluation.xlsx` contains the eight requested formula-driven sheets in order:
 
-## Inputs still required to complete the workbook
+| Sheet | Formula cells |
+|---|---:|
+| `Historical_Sales_Data` | 5,787 |
+| `Monthly_Sales_Per_Product` | 747 |
+| `Step_By_Step_SES` | 9 |
+| `Alpha_Sensitivity` | 5,985 |
+| `Historical_Backtesting` | 2,988 |
+| `SES_vs_Baseline` | 1,245 |
+| `Absolute_Errors` | 2,490 |
+| `MAE_WAPE_Summary` | 1,248 |
 
-1. The original Glassram workbook/source bytes and client confirmation of provenance.
-2. A verified mapping from source sales rows to canonical orders/items, including the treatment of legacy and simulated rows.
-3. Approved representative products and distinct alpha-selection and independent test periods, supported by enough complete monthly history.
-4. An authorized, verified data snapshot from which monthly sales, SES step calculations, SES-versus-naive errors, MAE, and WAPE can be computed.
+`MAE_WAPE_Summary` contains the embedded Forecast vs. Actual chart. The chart was also exported to `manuscript-evidence/screenshots/02_forecast_vs_actual_chart.png`.
 
-Once those inputs are available, build the eight requested workbook sheets and embedded Forecast vs. Actual chart from that same verified snapshot, then capture the workbook and application screenshots. Until then, those client-data evidence items remain **Needs Manual Input**; synthetic unit-test fixtures are not substitutes.
+The formula cells are dynamic Excel formulas and are set for recalculation when opened in a spreadsheet application. `openpyxl` verifies formula strings and workbook structure but does not calculate formulas. Formula text and cached error values were scanned for `#REF!`, `#DIV/0!`, and `#VALUE!`; no matches were found. A spreadsheet-engine recalculation remains unverified because the local LibreOffice installation previously failed to load a separate minimal workbook as well as the earlier workbook.
+
+## Implementation and limits
+
+- The generator and SES evaluation use the same 5,787 rows, 249 products, and July–September 2026 window.
+- The SES recurrence initializes the first level from the first observation; α=0.3 is the application default. The evaluation includes α=0.1, 0.3, and 0.5 sensitivity runs plus a previous-month actual baseline.
+- The generated dataset is stored in the isolated `smartstock_evidence` schema. The application analytics and Insights paths still read the application’s regular product/order/movement stores, not this evidence schema.
+- The database seed does not establish that the source attachment is an authorized original, that quantities map to physical units, or that current stock is historical opening stock.
+- The workbook’s calculated scenario results must not be presented as authentic client data, realized sales, procurement costs, or DeepSeek output.
