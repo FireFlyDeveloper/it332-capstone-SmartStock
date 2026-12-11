@@ -12,7 +12,7 @@
  * - Profile component: Avatar + Name + Role
  */
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -36,6 +36,7 @@ import {
 import { useAuth } from './AuthContext';
 import { useData } from './DataContext';
 import { NotificationDropdown } from './NotificationDropdown';
+import { profileTabPath } from '../utils/profileTabs';
 
 interface LayoutProps {
   children: ReactNode;
@@ -85,6 +86,30 @@ export function Layout({ children }: LayoutProps) {
   const location = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+  const currentPage = navGroups
+    .flatMap((group) => group.items)
+    .find((item) => item.path === location.pathname || (item.path !== '/' && location.pathname.startsWith(item.path)));
+
+  useEffect(() => {
+    setShowProfileMenu(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (!showProfileMenu) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (!profileMenuRef.current?.contains(event.target as Node)) setShowProfileMenu(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowProfileMenu(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [showProfileMenu]);
 
   const handleLogout = () => {
     logout();
@@ -103,7 +128,9 @@ export function Layout({ children }: LayoutProps) {
 
       {/* 280px Fixed-width Dark Navy Sidebar */}
       <aside
-      className={`layout-sidebar
+        id="smartstock-primary-navigation"
+        aria-label="Primary navigation"
+        className={`layout-sidebar
           fixed inset-y-0 left-0 z-50
           w-[min(280px,calc(100vw-1.5rem))] min-w-0 max-w-[calc(100vw-1.5rem)] bg-[#0f172a] border-r border-[#1e293b]
           flex flex-col justify-between
@@ -162,7 +189,7 @@ export function Layout({ children }: LayoutProps) {
                       to={item.path}
                       onClick={() => setIsMobileMenuOpen(false)}
                       className={`
-                        group flex items-center gap-3 px-3.5 py-2.5 rounded-2xl
+                        layout-sidebar__nav-link group flex items-center gap-3 px-3.5 py-2.5 rounded-2xl
                         text-[13px] font-medium transition-all duration-300
                         ${
                           isActive
@@ -206,16 +233,22 @@ export function Layout({ children }: LayoutProps) {
       <div className="app-layout__content flex-1 flex flex-col lg:pl-[280px] min-w-0">
         {/* Sticky Header: 80px height, #ffffff, border-bottom #f1f5f9 */}
         <header className="layout-topbar sticky top-0 z-30 h-16 sm:h-20 bg-white border-b border-[#f1f5f9] px-3 sm:px-4 lg:px-8 flex items-center justify-between gap-2 shadow-[0_1px_3px_rgb(0_0_0/0.02)]">
-          {/* Mobile navigation toggle; global search is intentionally absent. */}
-          <div className="flex flex-1 items-center gap-4">
+          {/* Mobile navigation toggle and current page context. */}
+          <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen(true)}
-              className="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors"
+              className="lg:hidden inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100"
               aria-label="Open menu"
+              aria-expanded={isMobileMenuOpen}
+              aria-controls="smartstock-primary-navigation"
             >
               <Menu className="w-5 h-5" />
             </button>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-slate-900 sm:text-base">{currentPage?.label ?? 'SmartStock'}</p>
+              <p className="hidden text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 sm:block">Operations workspace</p>
+            </div>
           </div>
 
           {/* Right: Notifications + Profile */}
@@ -227,10 +260,12 @@ export function Layout({ children }: LayoutProps) {
             <div className="h-6 w-px bg-slate-200" />
 
             {/* Profile Component: Avatar + Name + Role */}
-            <div className="relative">
+            <div className="relative" ref={profileMenuRef}>
               <button
                 type="button"
-                onClick={() => setShowProfileMenu(!showProfileMenu)}
+                onClick={() => setShowProfileMenu((open) => !open)}
+                aria-haspopup="menu"
+                aria-expanded={showProfileMenu}
                 className="flex items-center gap-3 p-1 rounded-2xl hover:bg-slate-50 transition-colors group"
               >
                 <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-emerald-400 p-0.5 shadow-sm">
@@ -251,7 +286,7 @@ export function Layout({ children }: LayoutProps) {
 
               {/* Profile dropdown */}
               {showProfileMenu && (
-                <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl border border-[#f1f5f9] shadow-xl p-2 z-50 animate-fadeIn">
+                <div role="menu" aria-label="Profile menu" className="absolute right-0 mt-2 w-56 bg-white rounded-2xl border border-[#f1f5f9] shadow-xl p-2 z-50 animate-fadeIn">
                   <div className="px-3 py-2 border-b border-slate-100">
                     <p className="text-xs font-bold text-slate-900">{user?.name || 'Account'}</p>
                     <p className="text-[11px] text-slate-500 truncate">{user?.email || ''}</p>
@@ -261,7 +296,7 @@ export function Layout({ children }: LayoutProps) {
                       type="button"
                       onClick={() => {
                         setShowProfileMenu(false);
-                        navigate('/profile');
+                        navigate(profileTabPath('profile'));
                       }}
                       className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 rounded-xl transition-colors flex items-center gap-2.5"
                     >
@@ -272,7 +307,7 @@ export function Layout({ children }: LayoutProps) {
                       type="button"
                       onClick={() => {
                         setShowProfileMenu(false);
-                        navigate('/profile?tab=security');
+                        navigate(profileTabPath('security'));
                       }}
                       className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 rounded-xl transition-colors flex items-center gap-2.5"
                     >
@@ -283,7 +318,7 @@ export function Layout({ children }: LayoutProps) {
                       type="button"
                       onClick={() => {
                         setShowProfileMenu(false);
-                        navigate('/profile?tab=notifications');
+                        navigate(profileTabPath('notifications'));
                       }}
                       className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 rounded-xl transition-colors flex items-center gap-2.5"
                     >
@@ -294,7 +329,7 @@ export function Layout({ children }: LayoutProps) {
                       type="button"
                       onClick={() => {
                         setShowProfileMenu(false);
-                        navigate('/profile?tab=settings');
+                        navigate(profileTabPath('settings'));
                       }}
                       className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 rounded-xl transition-colors flex items-center gap-2.5"
                     >

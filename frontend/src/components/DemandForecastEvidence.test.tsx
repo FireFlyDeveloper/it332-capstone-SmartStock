@@ -19,7 +19,7 @@ const backtestPeriods: DemandForecastBacktestPeriod[] = [
 ]
 
 describe('DemandForecastEvidence', () => {
-  it('plots historical actuals, historical forecasts, and the next-month estimate on one product chart', () => {
+  it('plots historical actuals, historical forecasts, and the forecast target on one product chart', () => {
     const chart = buildForecastChartData(backtestPeriods, '2026-11', product.forecastQuantity, 3, 12, 3)
 
     expect(chart).toEqual([
@@ -29,23 +29,26 @@ describe('DemandForecastEvidence', () => {
     ])
   })
 
-  it('uses the current calendar month as the next target after the last complete history month', () => {
+  it('uses the current calendar month as the forecast target month', () => {
     expect(forecastTargetMonth('2026-11-28T23:45:00.000Z')).toBe('2026-11')
     expect(forecastTargetMonth('not-a-date')).toBe('Forecast target')
   })
 
-  it('uses a visual forecast heading and product selector instead of duplicated forecast prose and metric tiles', () => {
-    const html = renderToStaticMarkup(<DemandForecastEvidence products={[product]} />)
+  it('renders the selected product in an accessible modal instead of a product selector', () => {
+    const html = renderToStaticMarkup(<DemandForecastEvidence product={product} onClose={() => undefined} />)
 
+    expect(html).toContain('role="dialog"')
+    expect(html).toContain('aria-modal="true"')
+    expect(html).toContain('border-indigo-100 bg-indigo-50 p-4')
+    expect(html).not.toContain('bg-indigo-50/40')
     expect(html).toContain('Forecast vs actual sales')
-    expect(html).toContain('Clear Glass Panel (SKU-1)')
-    expect(html).toContain('Product for forecast validation')
-    expect(html).not.toContain('Next-month estimate</p>')
-    expect(html).not.toContain('Suggested restock</p>')
-    expect(html).toContain('preceding 12 complete UTC months')
+    expect(html).toContain('Clear Glass Panel')
+    expect(html).toContain('Close forecast graph')
+    expect(html).not.toContain('<select')
+    expect(html).toContain('Checking historical months')
   })
 
-  it('clips the wide accessible table and chart inside their responsive wrappers', () => {
+  it('keeps the chart table inside a screen-reader-only wrapper', () => {
     expect(demandForecastEvidenceSource).toMatch(/<div className="sr-only">\s*<table>/)
     expect(demandForecastEvidenceSource).not.toContain('<table className="sr-only">')
     expect(demandForecastEvidenceSource).toContain('<ResponsiveContainer className="min-w-0 overflow-hidden"')

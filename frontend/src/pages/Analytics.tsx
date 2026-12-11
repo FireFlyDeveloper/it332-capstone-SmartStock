@@ -15,7 +15,9 @@ import {
 import { formatCurrency } from '../utils/helpers';
 import { getDateRangeForPreset, type DateRangePreset, type QuickDateRangePreset } from '../utils/dateRange';
 import { formatCalendarMonth, latestConsecutiveCompleteMonths } from '../utils/monthlyTrend';
+import { FullScreenLoading } from '../components/FullScreenLoading';
 import DemandForecastEvidence from '../components/DemandForecastEvidence';
+import InsightBreakdown from '../components/InsightBreakdown';
 import { getAnalyticsInsights, getAnalyticsItemMovementPage, getAnalyticsOrderSummary, getAnalyticsPurchasesPage, getDemandForecastPage, type AnalyticsInsightsResponse, type AnalyticsItemMovementPage, type AnalyticsOrderSummary, type DemandForecastPageResponse, type DemandForecastProduct, type PurchaseAnalyticsPageResponse } from '../api';
 import { toast } from 'sonner';
 import { 
@@ -55,6 +57,12 @@ function formatMonthlyLabel(month: string): string {
 function formatAnalyticsDateRange(fromDate: string, toDate: string): string {
   if (!fromDate && !toDate) return 'No date range selected';
   return `${fromDate || 'Any date'} to ${toDate || 'Any date'}`;
+}
+
+export function AnalyticsInsightsLoading({ loading }: { loading: boolean }) {
+  return loading
+    ? <p role="status" className="text-sm text-slate-500">Reviewing sales, purchases, and stock activity…</p>
+    : null;
 }
 
 function simplifyInsightText(text: string): string {
@@ -108,12 +116,16 @@ export const Analytics: React.FC = () => {
   const [purchaseLoadingMore, setPurchaseLoadingMore] = useState(false);
   const [purchaseError, setPurchaseError] = useState('');
   const [purchaseLoadMoreError, setPurchaseLoadMoreError] = useState('');
+  const purchaseLoadMoreErrorRef = useRef(false);
+  const purchaseSentinelRef = useRef<HTMLDivElement | null>(null);
+  const purchaseScrollerRef = useRef<HTMLDivElement | null>(null);
   const purchaseRequestRef = useRef(0);
   const purchaseLoadingMoreRef = useRef(false);
   const [forecast, setForecast] = useState<DemandForecastProduct[]>([]);
   const [forecastLoading, setForecastLoading] = useState(true);
   const [forecastError, setForecastError] = useState('');
   const [forecastRefreshKey, setForecastRefreshKey] = useState(0);
+  const [forecastGraphProductId, setForecastGraphProductId] = useState<string | null>(null);
   const [forecastPage, setForecastPage] = useState<DemandForecastPageResponse['page'] | null>(null);
   const [forecastMetadata, setForecastMetadata] = useState<Pick<DemandForecastPageResponse, 'method' | 'alpha' | 'horizonMonths' | 'minimumPositiveMonths' | 'historyMonths' | 'assumption'> | null>(null);
   const [forecastLoadingMore, setForecastLoadingMore] = useState(false);
@@ -142,7 +154,12 @@ export const Analytics: React.FC = () => {
   const [aiInsightError, setAiInsightError] = useState('');
   const [aiInsightCriteria, setAiInsightCriteria] = useState<{ fromDate: string; toDate: string; threshold: number } | null>(null);
   const aiInsightRequestRef = useRef(0);
-  const aiInsightIsStale = !!aiInsightCriteria && (aiInsightCriteria.fromDate !== fromDate || aiInsightCriteria.toDate !== toDate || aiInsightCriteria.threshold !== Number(movementThreshold));
+  const aiInsightAutoRequestedRef = useRef(false);
+  const aiInsightGenerateRef = useRef<() => void>(() => undefined);
+  const aiInsightDateRangeRef = useRef({ fromDate, toDate });
+  const aiInsightDateRefreshTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  const aiInsightDatesAreStale = !!aiInsightCriteria && (aiInsightCriteria.fromDate !== fromDate || aiInsightCriteria.toDate !== toDate);
+  const aiInsightIsStale = !!aiInsightCriteria && (aiInsightDatesAreStale || aiInsightCriteria.threshold !== Number(movementThreshold));
 
   useEffect(() => {
     aiInsightRequestRef.current += 1;
@@ -177,6 +194,7 @@ export const Analytics: React.FC = () => {
     setPurchaseRows([]);
     setPurchaseError('');
     setPurchaseLoadMoreError('');
+    purchaseLoadMoreErrorRef.current = false;
     setPurchaseLoading(true);
     setPurchaseLoadingMore(false);
     purchaseLoadingMoreRef.current = false;
@@ -205,7 +223,7 @@ export const Analytics: React.FC = () => {
   }, [purchaseYear, purchaseRetry]);
 
   const loadMorePurchases = useCallback(async () => {
-    if (!purchaseData?.page.hasMore || !purchaseData.page.nextCursor || purchaseLoading || purchaseLoadingMoreRef.current) return;
+    if (!purchaseData?.page.hasMore || !purchaseData.page.nextCursor || purchaseLoading || purchaseLoadingMoreRef.current || purchaseLoadMoreErrorRef.current) return;
     const requestId = purchaseRequestRef.current;
     purchaseLoadingMoreRef.current = true;
     setPurchaseLoadingMore(true);
@@ -216,7 +234,10 @@ export const Analytics: React.FC = () => {
       setPurchaseRows((current) => [...current, ...result.groups]);
       setPurchaseData(result);
     } catch (error) {
-      if (requestId === purchaseRequestRef.current) setPurchaseLoadMoreError(error instanceof Error ? error.message : 'Could not load more annual purchase groups.');
+      if (requestId === purchaseRequestRef.current) {
+        purchaseLoadMoreErrorRef.current = true;
+        setPurchaseLoadMoreError(error instanceof Error ? error.message : 'Could not load more annual purchase groups.');
+      }
     } finally {
       if (requestId === purchaseRequestRef.current) {
         purchaseLoadingMoreRef.current = false;
@@ -224,6 +245,27 @@ export const Analytics: React.FC = () => {
       }
     }
   }, [purchaseData, purchaseLoading]);
+
+  const retryMorePurchases = useCallback(() => {
+    purchaseLoadMoreErrorRef.current = false;
+    void loadMorePurchases();
+  }, [loadMorePurchases]);
+
+  const handlePurchaseScroll = useCallback(() => {
+    const scroller = purchaseScrollerRef.current;
+    if (!scroller || !purchaseData?.page.hasMore || purchaseLoading || purchaseLoadingMoreRef.current || purchaseLoadMoreErrorRef.current || purchaseLoadMoreError) return;
+    if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 120) void loadMorePurchases();
+  }, [purchaseData?.page.hasMore, purchaseLoading, purchaseLoadMoreError, loadMorePurchases]);
+
+  useEffect(() => {
+    const sentinel = purchaseSentinelRef.current;
+    if (!sentinel || !purchaseData?.page.hasMore || purchaseLoading || purchaseLoadingMore || purchaseLoadMoreError || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) void loadMorePurchases();
+    }, { root: purchaseScrollerRef.current, rootMargin: '120px' });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [purchaseData?.page.hasMore, purchaseLoading, purchaseLoadingMore, purchaseLoadMoreError, purchaseRows.length, loadMorePurchases]);
 
   useEffect(() => {
     const requestId = ++movementRequestRef.current;
@@ -319,6 +361,10 @@ export const Analytics: React.FC = () => {
       setAiInsightError('Enter a valid number of units to mark a product as fast-moving.');
       return;
     }
+    if (aiInsightDateRefreshTimerRef.current !== null) {
+      window.clearTimeout(aiInsightDateRefreshTimerRef.current);
+      aiInsightDateRefreshTimerRef.current = null;
+    }
     const requestId = ++aiInsightRequestRef.current;
     const criteria = { fromDate, toDate, threshold };
     setAiInsightError('');
@@ -337,6 +383,34 @@ export const Analytics: React.FC = () => {
       if (requestId === aiInsightRequestRef.current) setAiInsightLoading(false);
     }
   }, [fromDate, toDate, movementThreshold]);
+  useEffect(() => {
+    aiInsightGenerateRef.current = () => { void generateInsights(); };
+  }, [generateInsights]);
+
+  useEffect(() => {
+    if (aiInsightAutoRequestedRef.current) return;
+    aiInsightAutoRequestedRef.current = true;
+    void generateInsights();
+  }, [generateInsights]);
+
+  // Debounce paired date edits so the request uses the settled range once.
+  useEffect(() => {
+    const previous = aiInsightDateRangeRef.current;
+    if (previous.fromDate === fromDate && previous.toDate === toDate) return;
+    aiInsightDateRangeRef.current = { fromDate, toDate };
+    if (!aiInsightAutoRequestedRef.current) return;
+
+    const timerId = window.setTimeout(() => {
+      if (aiInsightDateRefreshTimerRef.current === timerId) aiInsightDateRefreshTimerRef.current = null;
+      aiInsightGenerateRef.current();
+    }, 500);
+    aiInsightDateRefreshTimerRef.current = timerId;
+
+    return () => {
+      window.clearTimeout(timerId);
+      if (aiInsightDateRefreshTimerRef.current === timerId) aiInsightDateRefreshTimerRef.current = null;
+    };
+  }, [fromDate, toDate]);
 
   const handleDatePreset = (preset: QuickDateRangePreset) => {
     setDatePreset(preset);
@@ -370,6 +444,7 @@ export const Analytics: React.FC = () => {
 
   useEffect(() => {
     const requestId = ++forecastRequestRef.current;
+    setForecastGraphProductId(null);
     setForecast([]);
     setForecastPage(null);
     setForecastMetadata(null);
@@ -424,6 +499,12 @@ export const Analytics: React.FC = () => {
     }
   }, [forecastPage, forecastLoading]);
 
+  const handleForecastScroll = useCallback(() => {
+    const scroller = forecastScrollerRef.current;
+    if (!scroller || !forecastPage?.hasMore || forecastLoading || forecastLoadingMoreRef.current || forecastLoadMoreError) return;
+    if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 120) void loadMoreForecast();
+  }, [forecastPage?.hasMore, forecastLoading, forecastLoadMoreError, loadMoreForecast]);
+
   useEffect(() => {
     const sentinel = forecastSentinelRef.current;
     if (!sentinel || !forecastPage?.hasMore || forecastLoading || forecastLoadingMore || forecastLoadMoreError || typeof IntersectionObserver === 'undefined') return;
@@ -438,6 +519,9 @@ export const Analytics: React.FC = () => {
     () => forecast.filter((item) => item.forecastQuantity !== null),
     [forecast],
   );
+  const forecastGraphProduct = forecastGraphProductId
+    ? availableForecastRows.find((item) => item.productId === forecastGraphProductId) ?? null
+    : null;
 
   const salesTrendData = orderSummary?.salesTrendData ?? [];
   const chartSalesData = salesTrendData;
@@ -457,7 +541,7 @@ export const Analytics: React.FC = () => {
     : formatAnalyticsDateRange(fromDate, toDate);
 
   if (orderSummaryLoading) {
-    return <div role="status" className="rounded-3xl bg-white p-8 text-center text-slate-600">Loading your analytics…</div>;
+    return <FullScreenLoading label="Loading SmartStock analytics..." />;
   }
   const sourceError = orderSummaryError;
   if (sourceError) {
@@ -580,9 +664,9 @@ export const Analytics: React.FC = () => {
               {aiInsightLoading ? 'Preparing…' : aiInsight ? 'Refresh summary' : 'Get a quick summary'}
             </button>
           </div>
-          {aiInsightIsStale && aiInsight && <p role="status" className="text-sm font-medium text-amber-700">These insights use earlier criteria and are out of date. Refresh the summary to apply the current filters.</p>}
+          {aiInsightIsStale && aiInsight && <p role="status" className="text-sm font-medium text-amber-700">{aiInsightDatesAreStale ? 'The AI summary will refresh automatically for the selected dates.' : 'These insights use earlier criteria and are out of date. Refresh the summary to apply the current filters.'}</p>}
           {aiInsightError && <p role="alert" className="text-sm text-rose-700">{aiInsightError}</p>}
-          {aiInsightLoading && <p role="status" className="text-sm text-slate-500">Reviewing sales, purchases, and stock activity…</p>}
+          <AnalyticsInsightsLoading loading={aiInsightLoading} />
           {aiInsight && <div aria-live="polite" className="space-y-4 rounded-2xl bg-indigo-50/60 p-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-indigo-100 px-3 py-1 text-xs font-bold text-indigo-800">AI summary</span>
@@ -597,6 +681,7 @@ export const Analytics: React.FC = () => {
               <div><h4 className="text-xs font-bold uppercase tracking-wide text-slate-600">What you can do</h4><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">{aiInsight.recommendations.map((item, index) => <li key={`rec-${index}`}>{simplifyInsightText(item)}</li>)}</ul></div>
               <div><h4 className="text-xs font-bold uppercase tracking-wide text-slate-600">Things to watch</h4><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">{aiInsight.risks.map((item, index) => <li key={`risk-${index}`}>{simplifyInsightText(item)}</li>)}</ul></div>
             </div>
+            <InsightBreakdown interpretations={aiInsight.interpretations} />
           </div>}
         </section>
 
@@ -642,7 +727,7 @@ export const Analytics: React.FC = () => {
                 <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={{ stroke: '#f1f5f9' }} allowDecimals={false} />
                 <Tooltip labelFormatter={(month) => formatCalendarMonth(String(month))} formatter={(value: number, name: string) => [value, name]} contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #f1f5f9', borderRadius: '12px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.08)', fontSize: '12px', fontWeight: '600' }} />
                 <Legend />
-                <Bar dataKey="nonCancelledOrders" name="Non-cancelled" stackId="transactions" fill="#4f46e5" radius={[0, 0, 0, 0]} />
+                <Bar dataKey="nonCancelledOrders" name="Non-cancelled" stackId="transactions" fill="#10b981" radius={[0, 0, 0, 0]} />
                 <Bar dataKey="cancelledOrders" name="Cancelled" stackId="transactions" fill="#f97316" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -667,7 +752,7 @@ export const Analytics: React.FC = () => {
               <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs uppercase text-slate-600">Priced receipts</p><p className="mt-1 text-xl font-black text-slate-900">{purchaseData.pricedReceiptCount}</p></div>
               <div className="rounded-2xl bg-orange-50 p-4"><p className="text-xs uppercase text-orange-700">Unpriced receipts</p><p className="mt-1 text-xl font-black text-orange-900">{purchaseData.unpricedReceiptCount}</p></div>
             </div>
-            {purchaseRows.length === 0 ? <p className="rounded-xl bg-slate-50 p-6 text-center text-sm text-slate-500">No inbound purchase receipts were recorded for {purchaseData.year}.</p> : <div className="max-h-96 overflow-auto rounded-xl border border-slate-100">
+            {purchaseRows.length === 0 ? <p className="rounded-xl bg-slate-50 p-6 text-center text-sm text-slate-500">No inbound purchase receipts were recorded for {purchaseData.year}.</p> : <div ref={purchaseScrollerRef} onScroll={handlePurchaseScroll} className="max-h-96 overflow-auto rounded-xl border border-slate-100">
               <div className="min-w-[980px]"><table className="w-full text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase text-slate-500 shadow-sm"><tr>
                   <th className="px-4 py-3">Product</th><th className="px-4 py-3">Material type</th><th className="px-4 py-3">Supplier</th>
@@ -682,13 +767,14 @@ export const Analytics: React.FC = () => {
                   <td className="px-4 py-3 text-right text-sm font-semibold">{formatCurrency(row.totalCost)}</td><td className="px-4 py-3 text-right text-sm">{row.unpricedQuantity} {row.unit}</td>
                 </tr>)}</tbody>
               </table></div>
+              {purchaseData.page.hasMore && <div ref={purchaseSentinelRef} role="status" className="py-3 text-center text-xs text-slate-400">More purchase groups are available below.</div>}
             </div>}
             <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
               <span>Showing {purchaseRows.length} of {purchaseData.page.totalCount} product-and-supplier groups; the totals above cover all groups.</span>
-              {purchaseData.page.hasMore && <button type="button" onClick={() => void loadMorePurchases()} disabled={purchaseLoadingMore} className="rounded-lg border border-amber-200 px-4 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50">{purchaseLoadingMore ? 'Loading…' : purchaseLoadMoreError ? 'Retry loading purchases' : 'Load more purchases'}</button>}
+              {purchaseData.page.hasMore && !purchaseLoadMoreError && typeof IntersectionObserver === 'undefined' && <button type="button" onClick={() => void loadMorePurchases()} disabled={purchaseLoadingMore} className="rounded-lg border border-amber-200 px-4 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50">{purchaseLoadingMore ? 'Loading…' : 'Load more purchases'}</button>}
             </div>
             {purchaseLoadingMore && <p role="status" className="py-2 text-center text-xs text-slate-400">Loading more purchase groups…</p>}
-            {purchaseLoadMoreError && <p role="alert" className="text-center text-sm text-rose-700">{purchaseLoadMoreError}</p>}
+            {purchaseLoadMoreError && <div role="alert" className="text-center text-sm text-rose-700"><p>{purchaseLoadMoreError}</p><button type="button" onClick={retryMorePurchases} className="mt-2 font-semibold text-indigo-600">Retry</button></div>}
           </>}
         </section>
 
@@ -761,18 +847,17 @@ export const Analytics: React.FC = () => {
             </div>
           </div>
           
-          {!forecastLoading && !forecastError && availableForecastRows.length > 0 && <DemandForecastEvidence products={availableForecastRows} />}
           <div className="mb-6 overflow-hidden rounded-2xl border border-violet-100/80 bg-white shadow-2xs">
             <div className="border-b border-violet-100 bg-violet-50/60 p-4 text-xs text-slate-600">
-              {forecastMetadata ? <><p className="font-semibold text-slate-700">Method: {forecastMetadata.method === 'simple_exponential_smoothing' ? 'Simple Exponential Smoothing (SES)' : forecastMetadata.method} · α = {forecastMetadata.alpha} · {forecastMetadata.horizonMonths}-month forecast horizon.</p><p className="mt-1">History: up to the previous {forecastMetadata.historyMonths} complete UTC calendar months. Delivered orders are grouped by their order-created month, independent of this page’s delivery-date filter. A product needs sales in at least {forecastMetadata.minimumPositiveMonths} different months.</p><p className="mt-1">{forecastMetadata.assumption}</p></> : <p>Loading forecast method and history details…</p>}
+              {forecastMetadata ? <><p className="font-semibold text-slate-700">Method: {forecastMetadata.method === 'simple_exponential_smoothing' ? 'Simple Exponential Smoothing (SES)' : forecastMetadata.method} · α = {forecastMetadata.alpha} · {forecastMetadata.horizonMonths}-month forecast horizon.</p><p className="mt-1">Select View graph on a product row to open its historical forecast comparison. History: up to the previous {forecastMetadata.historyMonths} complete UTC calendar months. Delivered orders are grouped by their order-created month, independent of this page’s delivery-date filter. A product needs sales in at least {forecastMetadata.minimumPositiveMonths} different months.</p><p className="mt-1">{forecastMetadata.assumption}</p></> : <p>Loading forecast method and history details…</p>}
             </div>
             {forecastLoading ? <p className="p-8 text-center text-sm text-slate-500">Preparing demand estimates…</p>
               : forecastError ? <div role="alert" className="p-8 text-center text-sm text-rose-700"><p>We could not load the demand estimates. Please try again.</p><button type="button" onClick={() => setForecastRefreshKey((current) => current + 1)} className="mt-3 font-semibold text-indigo-600 hover:text-indigo-800">Retry</button></div>
                 : availableForecastRows.length === 0 ? <p className="p-6 text-center text-sm text-slate-600">No products have enough sales history for an estimate yet. We need recorded sales in at least three months.</p>
-                  : <div ref={forecastScrollerRef} className="max-h-96 overflow-auto"><div className="overflow-x-auto"><table className="w-full"><thead className="sticky top-0 z-10 bg-violet-50/95 shadow-sm"><tr><th className="px-4 py-3 text-left text-xs font-bold uppercase text-violet-700">Product</th><th title="Next-month demand estimate based on recent completed orders." className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Demand estimate</th><th title="Number of recent months with recorded sales." className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Months with sales</th></tr></thead><tbody className="divide-y divide-slate-100">{availableForecastRows.map(item => <tr key={item.productId}><td className="px-4 py-3"><p className="text-sm font-semibold text-slate-800">{item.name}</p><p className="text-xs text-slate-500">Code: {item.sku} · {item.category}</p></td><td className="px-4 py-3 text-right text-sm font-semibold text-slate-700">{formatPlanQuantity(item.forecastQuantity!, item.unit)}</td><td className="px-4 py-3 text-right text-sm text-slate-500">{item.positiveMonths} months</td></tr>)}</tbody></table></div>{forecastPage?.hasMore && <div ref={forecastSentinelRef} role="status" className="py-3 text-center text-xs text-slate-400">More estimate rows are available below.</div>}</div>}
+                  : <div ref={forecastScrollerRef} onScroll={handleForecastScroll} className="max-h-96 overflow-auto"><div className="overflow-x-auto"><table className="w-full min-w-[680px]"><thead className="sticky top-0 z-10 bg-violet-50/95 shadow-sm"><tr><th className="px-4 py-3 text-left text-xs font-bold uppercase text-violet-700">Product</th><th title="Next-month demand estimate based on recent completed orders." className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Demand estimate</th><th title="Number of recent months with recorded sales." className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Months with sales</th><th className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Forecast graph</th></tr></thead><tbody className="divide-y divide-slate-100">{availableForecastRows.map(item => <tr key={item.productId}><td className="px-4 py-3"><p className="text-sm font-semibold text-slate-800">{item.name}</p><p className="text-xs text-slate-500">Code: {item.sku} · {item.category}</p></td><td className="px-4 py-3 text-right text-sm font-semibold text-slate-700">{formatPlanQuantity(item.forecastQuantity!, item.unit)}</td><td className="px-4 py-3 text-right text-sm text-slate-500">{item.positiveMonths} months</td><td className="px-4 py-3 text-right"><button type="button" aria-label={`View forecast graph for ${item.name}`} onClick={() => setForecastGraphProductId(item.productId)} className="rounded-lg border border-violet-200 px-3 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50 focus:outline-none focus:ring-2 focus:ring-violet-500">View graph</button></td></tr>)}</tbody></table></div>{forecastPage?.hasMore && <div ref={forecastSentinelRef} role="status" className="py-3 text-center text-xs text-slate-400">More estimate rows are available below.</div>}</div>}
           </div>
           {forecastPage && <p className="text-xs text-slate-500 mt-2">Showing {availableForecastRows.length} of {forecastPage.totalCount} products with sufficient history.</p>}
-          {forecastPage?.hasMore && <div className="flex justify-center py-3"><button type="button" onClick={() => void loadMoreForecast()} disabled={forecastLoadingMore} className="rounded-lg border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50">{forecastLoadingMore ? 'Loading…' : forecastLoadMoreError ? 'Retry loading estimates' : 'Load more estimates'}</button></div>}
+          {forecastPage?.hasMore && typeof IntersectionObserver === 'undefined' && <div className="flex justify-center py-3"><button type="button" onClick={() => void loadMoreForecast()} disabled={forecastLoadingMore} className="rounded-lg border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50">{forecastLoadingMore ? 'Loading…' : 'Load estimates'}</button></div>}
           {forecastLoadingMore && <div role="status" className="py-3 text-center text-xs text-slate-400">Loading more forecast rows…</div>}
           {forecastLoadMoreError && (
             <div role="alert" className="py-3 text-center text-sm text-rose-700">
@@ -783,6 +868,7 @@ export const Analytics: React.FC = () => {
           </div>
           
         </div>
+        {forecastGraphProduct && <DemandForecastEvidence product={forecastGraphProduct} onClose={() => setForecastGraphProductId(null)} />}
       </div>
   );
 };

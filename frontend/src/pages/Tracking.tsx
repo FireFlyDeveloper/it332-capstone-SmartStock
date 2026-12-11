@@ -206,7 +206,7 @@ export const TrackingPage: React.FC = () => {
                 value={referenceInput}
                 onChange={(e) => setReferenceInput(e.target.value)}
                 placeholder="Enter your order reference"
-                className="w-full pl-12 pr-4 py-3.5 bg-[#f8fafc] border border-slate-200/90 rounded-2xl focus:ring-2 focus:ring-[#4f46e5]/30 focus:border-[#4f46e5] outline-none text-sm text-slate-800 font-semibold transition-all shadow-2xs"
+                className="w-full pl-12 pr-4 py-3.5 bg-[#f4f7f5] border border-slate-200/90 rounded-2xl focus:ring-2 focus:ring-[#4f46e5]/30 focus:border-[#4f46e5] outline-none text-sm text-slate-800 font-semibold transition-all shadow-2xs"
               />
             </div>
             <button
@@ -332,7 +332,7 @@ export const TrackingPage: React.FC = () => {
                         {idx < arr.length - 1 && (
                           <div className="absolute top-5 left-1/2 w-full h-1 -translate-y-1/2 bg-slate-100 z-0">
                             <div 
-                              className="h-full bg-[#4f46e5] transition-all duration-500"
+                              className="h-full bg-emerald-500 transition-all duration-500"
                               style={{ 
                                 width: (isDelivered || idx < currentStepIndex) ? '100%' : '0%' 
                               }}
@@ -345,7 +345,7 @@ export const TrackingPage: React.FC = () => {
                             isCurrent
                               ? 'bg-[#4f46e5] text-white ring-4 ring-indigo-100 shadow-md shadow-indigo-900/20'
                               : isCompleted
-                              ? 'bg-[#4f46e5] text-white'
+                              ? 'bg-emerald-500 text-white'
                               : 'bg-white border-2 border-slate-200 text-slate-300'
                           }`}
                         >
