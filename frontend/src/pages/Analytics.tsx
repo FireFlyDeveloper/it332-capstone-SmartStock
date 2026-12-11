@@ -18,7 +18,6 @@ import { getDateRangeForPreset, type DateRangePreset, type QuickDateRangePreset 
 import { formatCalendarMonth, latestConsecutiveCompleteMonths } from '../utils/monthlyTrend';
 import { FullScreenLoading } from '../components/FullScreenLoading';
 import DemandForecastEvidence from '../components/DemandForecastEvidence';
-import InsightBreakdown from '../components/InsightBreakdown';
 import { getAnalyticsInsights, getAnalyticsItemMovementPage, getAnalyticsOrderSummary, getAnalyticsPurchasesPage, getDemandForecastPage, type AnalyticsInsightsResponse, type AnalyticsItemMovementPage, type AnalyticsOrderSummary, type DemandForecastPageResponse, type DemandForecastProduct, type PurchaseAnalyticsPageResponse } from '../api';
 import { toast } from 'sonner';
 import { 
@@ -44,14 +43,6 @@ function formatRecordedQuantity(value: number, unit: string): string {
   return `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${unit}`;
 }
 
-const STOCK_CHECK_LABELS: Record<DemandForecastProduct['policyAssessment'], string> = {
-  below_reorder_point: 'Below restock level',
-  below_forecast: 'May run low',
-  adequate: 'Stock looks adequate',
-  insufficient_history: 'Not enough sales history',
-  unit_classification_required: 'Needs unit mapping',
-};
-
 function describeFastMovingCutoff(threshold: number): string {
   if (!Number.isFinite(threshold) || threshold < 0) return 'a valid non-negative threshold';
   if (threshold === 0) return 'any recorded movement (products with none remain slow-moving)';
@@ -66,6 +57,12 @@ function formatMonthlyLabel(month: string): string {
 function formatAnalyticsDateRange(fromDate: string, toDate: string): string {
   if (!fromDate && !toDate) return 'No date range selected';
   return `${fromDate || 'Any date'} to ${toDate || 'Any date'}`;
+}
+
+export function AnalyticsInsightsLoading({ loading }: { loading: boolean }) {
+  return loading
+    ? <p role="status" className="text-sm text-slate-500">Reviewing sales, purchases, and stock activity…</p>
+    : null;
 }
 
 function simplifyInsightText(text: string): string {
@@ -528,7 +525,6 @@ export const Analytics: React.FC = () => {
 
   return (
       <div className="space-y-6 sm:space-y-8 animate-fadeIn">
-        {aiInsightLoading && !aiInsight && <FullScreenLoading label="Loading SmartStock Insights..." overlay />}
         {/* Page Title Header */}
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -646,7 +642,6 @@ export const Analytics: React.FC = () => {
               <div><h4 className="text-xs font-bold uppercase tracking-wide text-slate-600">What you can do</h4><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">{aiInsight.recommendations.map((item, index) => <li key={`rec-${index}`}>{simplifyInsightText(item)}</li>)}</ul></div>
               <div><h4 className="text-xs font-bold uppercase tracking-wide text-slate-600">Things to watch</h4><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">{aiInsight.risks.map((item, index) => <li key={`risk-${index}`}>{simplifyInsightText(item)}</li>)}</ul></div>
             </div>
-            <InsightBreakdown interpretations={aiInsight.interpretations} />
           </div>}
         </section>
 
@@ -827,32 +822,22 @@ export const Analytics: React.FC = () => {
                         <thead className="sticky top-0 z-10 bg-violet-50/95 shadow-sm">
                           <tr>
                             <th className="px-4 py-3 text-left text-xs font-bold uppercase text-violet-700">Product</th>
-                            <th title="Current stock compared with the minimum restock level." className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Stock / reorder point</th>
                             <th title="Based on recent completed orders; discrete-item estimates round up to whole pieces." className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Sales estimate</th>
                             <th title="Delivered orders created in the current UTC month through now. This partial quantity is not used in the estimate." className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Current month actual (MTD)</th>
-                            <th title="Backend suggested restock quantity; whole pieces are shown for discrete units." className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Suggested restock</th>
-                            <th title="Estimated days current stock may cover demand." className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Days of supply</th>
-                            <th className="px-4 py-3 text-left text-xs font-bold uppercase text-violet-700">Stock status</th>
                             <th title="Number of recent months with recorded sales." className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Months with sales</th>
                             <th className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Chart</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                          {availableForecastRows.map((item) => {
-                            const stockRatio = item.reorderPoint > 0 ? Math.min(100, item.currentStock / item.reorderPoint * 100) : item.currentStock > 0 ? 100 : 0;
-                            const statusClass = item.policyAssessment === 'below_reorder_point' ? 'bg-rose-100 text-rose-700' : item.policyAssessment === 'below_forecast' ? 'bg-amber-100 text-amber-800' : item.policyAssessment === 'adequate' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700';
-                            return <tr key={item.productId}>
+                          {availableForecastRows.map((item) => (
+                            <tr key={item.productId}>
                               <td className="px-4 py-3"><p className="text-sm font-semibold text-slate-800">{item.name}</p><p className="text-xs text-slate-500">Code: {item.sku} · {item.category}</p></td>
-                              <td className="px-4 py-3 text-right text-sm text-slate-700"><span title="On hand / minimum level">{item.currentStock} / {item.reorderPoint} {item.unit}</span><div className="ml-auto mt-2 h-1.5 w-28 overflow-hidden rounded-full bg-slate-100"><div className={`h-full ${item.currentStock < item.reorderPoint ? 'bg-rose-500' : 'bg-emerald-500'}`} style={{ width: `${stockRatio}%` }} /></div></td>
                               <td className="px-4 py-3 text-right text-sm font-semibold text-slate-700">{formatPlanQuantity(item.forecastQuantity!, item.unit, item.unitKind)}</td>
                               <td className="px-4 py-3 text-right text-sm text-slate-500">{Number.isFinite(item.currentMonthToDateQuantity) ? formatRecordedQuantity(item.currentMonthToDateQuantity, item.unit) : 'Not available from API'}</td>
-                              <td className="px-4 py-3 text-right text-sm font-bold text-violet-700">{item.recommendedOrderQuantity === null ? '—' : formatPlanQuantity(item.recommendedOrderQuantity, item.unit, item.unitKind)}</td>
-                              <td className="px-4 py-3 text-right text-sm text-slate-700">{item.stockCoverageDays === null ? '—' : `${item.stockCoverageDays} days`}</td>
-                              <td className="px-4 py-3 text-sm text-slate-700"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${statusClass}`}>{STOCK_CHECK_LABELS[item.policyAssessment]}</span></td>
                               <td className="px-4 py-3 text-right text-sm text-slate-500">{item.positiveMonths} months</td>
                               <td className="px-4 py-3 text-right"><button type="button" aria-label={`View forecast graph for ${item.name}`} onClick={() => setForecastGraphProductId(item.productId)} className="rounded-lg border border-violet-200 px-3 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50 focus:outline-none focus:ring-2 focus:ring-violet-500">View graph</button></td>
-                            </tr>;
-                          })}
+                            </tr>
+                          ))}
                         </tbody>
                       </table>
                     </div>

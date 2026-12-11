@@ -788,7 +788,7 @@ export const ProfilePage: React.FC = () => {
                         }))
                       }
                       className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
-                        isEnabled ? 'bg-[#4f46e5]' : 'bg-slate-200'
+                        isEnabled ? 'bg-emerald-500' : 'bg-slate-200'
                       }`}
                     >
                       <span

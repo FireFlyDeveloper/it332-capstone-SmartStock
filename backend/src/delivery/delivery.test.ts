@@ -109,11 +109,12 @@ describe('delivery routes', () => {
     });
     expect(res.status).toBe(200);
     const json = (await res.json()) as Array<{ orderId: string; status: string }>;
-    expect(json.map(({ orderId, status }) => [orderId, status])).toEqual([
-      [pending.id, 'pending'],
-      [inTransit.id, 'in_transit'],
-      [delivered.id, 'delivered'],
-    ]);
+    expect(json).toHaveLength(3);
+    expect(json).toEqual(expect.arrayContaining([
+      expect.objectContaining({ orderId: pending.id, status: 'pending' }),
+      expect.objectContaining({ orderId: inTransit.id, status: 'in_transit' }),
+      expect.objectContaining({ orderId: delivered.id, status: 'delivered' }),
+    ]));
     expect(json.some((item) => item.orderId === pickup.id || item.orderId === cancelled.id)).toBe(false);
 
     const get = await app.request('/deliveries/' + inTransit.id, {

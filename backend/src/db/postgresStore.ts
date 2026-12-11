@@ -1254,7 +1254,7 @@ export async function listDemandForecastPageDb(input: {
       LIMIT $5
     )
     SELECT totals.product_count, totals.available_forecasts, totals.insufficient_history,
-      totals.below_reorder_point, totals.recommended_order_quantity,
+      totals.unit_classification_required, totals.below_reorder_point, totals.recommended_order_quantity,
       (SELECT COUNT(*)::int FROM report_rows WHERE forecast_quantity IS NOT NULL) AS total_count,
       COALESCE((SELECT jsonb_agg(to_jsonb(page_rows) ORDER BY page_rows.name COLLATE "C", page_rows.product_id COLLATE "C") FROM page_rows), '[]'::jsonb) AS page_items
     FROM totals
@@ -1287,6 +1287,7 @@ export async function listDemandForecastPageDb(input: {
       productCount: Number(result.product_count ?? 0),
       availableForecasts: Number(result.available_forecasts ?? 0),
       insufficientHistory: Number(result.insufficient_history ?? 0),
+      unitClassificationRequired: Number(result.unit_classification_required ?? 0),
       belowReorderPoint: Number(result.below_reorder_point ?? 0),
       recommendedOrderQuantity: Number(result.recommended_order_quantity ?? 0),
     },
@@ -2013,11 +2014,7 @@ export async function listOrdersPageDb(input: {
     WITH filtered_orders AS MATERIALIZED (
       SELECT * FROM orders o
       WHERE o.deleted_at IS NULL
-        AND ($1::text = 'all'
-          OR ($1 = 'packed' AND o.order_status = 'processing')
-          OR ($1 = 'out_for_delivery' AND o.order_status = 'in_transit')
-          OR ($1 = 'completed' AND o.order_status = 'delivered')
-          OR ($1 = 'cancelled' AND o.order_status = 'cancelled'))
+        AND ($1::text = 'all' OR o.order_status = $1::text)
         AND ($2::text = '' OR POSITION(LOWER($2) IN LOWER(COALESCE(o.customer_name, ''))) > 0
           OR POSITION(LOWER($2) IN LOWER(COALESCE(o.order_no, ''))) > 0
           OR POSITION(LOWER($2) IN LOWER(o.id::text)) > 0

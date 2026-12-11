@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 
 import { formatCurrency, formatDate } from '../utils/helpers';
+import { formatForecastQuantity } from '../utils/forecastQuantity';
 import { getDateRangeForPreset, type DateRangePreset, type QuickDateRangePreset } from '../utils/dateRange';
 import { toast } from 'sonner';
 import { getProductsPage, apiFetchBlob, getAnalyticsPurchasesPage, getDemandForecastPage, getPolicyPerformancePage, getReportOrdersSummary, type ProductsPageResponse, type ApiError, type ReportOrdersSummary, type PurchaseAnalyticsPageResponse, type DemandForecastPageResponse, type DemandForecastProduct, type PolicyPerformancePageResponse } from '../api';
@@ -128,6 +129,7 @@ export const Reports: React.FC = () => {
   const purchaseLoadingMoreRef = useRef(false);
   const [policyRows, setPolicyRows] = useState<DemandForecastProduct[]>([]);
   const [policyPage, setPolicyPage] = useState<DemandForecastPageResponse['page'] | null>(null);
+  const [policyUnitClassificationRequired, setPolicyUnitClassificationRequired] = useState(0);
   const [policyLoading, setPolicyLoading] = useState(true);
   const [policyError, setPolicyError] = useState('');
   const [policyLoadingMore, setPolicyLoadingMore] = useState(false);
@@ -251,6 +253,7 @@ export const Reports: React.FC = () => {
     const requestId = ++policyRequestRef.current;
     setPolicyRows([]);
     setPolicyPage(null);
+    setPolicyUnitClassificationRequired(0);
     setPolicyLoading(true);
     setPolicyError('');
     setPolicyLoadMoreError('');
@@ -261,6 +264,7 @@ export const Reports: React.FC = () => {
         if (requestId !== policyRequestRef.current) return;
         setPolicyRows(data.products);
         setPolicyPage(data.page);
+        setPolicyUnitClassificationRequired(data.summary.unitClassificationRequired ?? 0);
       })
       .catch((error) => {
         if (requestId === policyRequestRef.current) setPolicyError(error instanceof Error ? error.message : 'Could not load current stock-policy assessment.');
@@ -810,6 +814,58 @@ export const Reports: React.FC = () => {
           />
         </div>
 
+        <section aria-labelledby="report-status-breakdowns" className="space-y-4">
+          <div>
+            <h2 id="report-status-breakdowns" className="text-lg font-extrabold text-slate-900">Report Status Breakdowns</h2>
+            <p className="mt-1 text-xs text-slate-500">Orders in the selected delivery-date range. These report totals are separate from Daily Sales, which groups by UTC order creation date.</p>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-white rounded-[28px] shadow-sm border border-[#f1f5f9] p-6">
+              <h3 className="text-lg font-bold text-slate-900 mb-4">Order Status Breakdown</h3>
+              <div className="space-y-4">
+                {[
+                  { status: 'Completed', count: statusCounts.completed, color: 'bg-emerald-500' },
+                  { status: 'In Progress', count: statusCounts.inProgress, color: 'bg-sky-500' },
+                  { status: 'Pending', count: statusCounts.pending, color: 'bg-amber-500' },
+                  { status: 'Cancelled', count: statusCounts.cancelled, color: 'bg-rose-500' },
+                ].map((item) => (
+                  <div key={item.status} className="space-y-2">
+                    <div className="flex justify-between text-sm font-medium">
+                      <span className="text-slate-600">{item.status}</span>
+                      <span className="font-bold text-slate-900">{item.count} orders</span>
+                    </div>
+                    <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                      <div className={`h-2 rounded-full ${item.color} transition-all duration-500`} style={{ width: `${totalOrders > 0 ? (item.count / totalOrders) * 100 : 0}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-[28px] shadow-sm border border-[#f1f5f9] p-6">
+              <h3 className="text-lg font-bold text-slate-900 mb-4">Payment Status Breakdown</h3>
+              <div className="space-y-4">
+                {[
+                  { status: 'Paid', count: paymentCounts.paid, color: 'bg-emerald-500' },
+                  { status: 'Pending', count: paymentCounts.pending, color: 'bg-amber-500' },
+                  { status: 'Partial', count: paymentCounts.partial, color: 'bg-orange-500' },
+                  { status: 'Refunded', count: paymentCounts.refunded, color: 'bg-rose-500' },
+                ].map((item) => (
+                  <div key={item.status} className="space-y-2">
+                    <div className="flex justify-between text-sm font-medium">
+                      <span className="text-slate-600">{item.status}</span>
+                      <span className="font-bold text-slate-900">{item.count} orders</span>
+                    </div>
+                    <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                      <div className={`h-2 rounded-full ${item.color} transition-all duration-500`} style={{ width: `${totalOrders > 0 ? (item.count / totalOrders) * 100 : 0}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section className="space-y-4 rounded-[28px] border border-[#f1f5f9] bg-white p-5 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-900">Annual procurement spending</h2><p className="text-xs text-slate-500">Recorded receipt acquisition costs only. Unpriced receipts are excluded and are not estimated from reference selling prices; this is not a complete procurement-expenditure total.</p></div><label className="report-screen-only text-xs font-semibold text-slate-600">Year <input className="input ml-2 w-28" type="number" min="2000" max="2100" value={purchaseYear} onChange={e => setPurchaseYear(e.target.value)}/></label><span className="report-print-only text-xs font-semibold text-slate-700">Reporting year: {purchaseYear}</span></div>
           {purchaseLoading ? <p className="py-6 text-sm text-slate-500">Loading purchase costs…</p> : purchaseError ? <p role="alert" className="py-6 text-sm text-rose-700">{purchaseError}</p> : purchaseData ? <><div className="grid gap-3 sm:grid-cols-2"><div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs uppercase text-slate-500">Priced spend · {purchaseYear}</p><p className="mt-1 text-xl font-black text-slate-900">{formatCurrency(purchaseData.totalSpend)}</p></div><div className="rounded-2xl bg-amber-50 p-4"><p className="text-xs uppercase text-amber-700">Unpriced receipts</p><p className="mt-1 text-xl font-black text-amber-900">{purchaseData.unpricedReceiptCount}</p></div></div><div ref={purchaseScrollerRef} className="report-infinite-scroll mt-4 max-h-[28rem] overflow-auto rounded-xl border border-slate-100"><div className="min-w-[1200px]"><table className="w-full text-left"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Product</th><th className="px-4 py-3">Material</th><th className="px-4 py-3">Supplier</th><th className="px-4 py-3 text-right">Priced receipts</th><th className="px-4 py-3 text-right">Unpriced receipts</th><th className="px-4 py-3 text-right">Quantity</th><th className="px-4 py-3 text-right">Recorded spend</th><th className="px-4 py-3 text-right">Unpriced qty</th></tr></thead><tbody className="divide-y divide-slate-100">{purchaseData.groups.map(row=><tr key={`${row.productId}-${row.supplier}`}><td className="px-4 py-3 text-sm font-semibold">{row.productName}<span className="block text-xs font-normal text-slate-500">Code: {row.sku}</span></td><td className="px-4 py-3 text-sm capitalize">{row.materialType}</td><td className="px-4 py-3 text-sm">{row.supplier || '—'}</td><td className="px-4 py-3 text-right text-sm">{Math.max(0, row.transactionCount - row.unpricedReceiptCount)}</td><td className="px-4 py-3 text-right text-sm">{row.unpricedReceiptCount}</td><td className="px-4 py-3 text-right text-sm">{row.totalQuantity} {row.unit}</td><td className="px-4 py-3 text-right text-sm font-semibold">{formatCurrency(row.totalCost)}</td><td className="px-4 py-3 text-right text-sm">{row.unpricedQuantity ?? 0} {row.unit}</td></tr>)}{purchaseData.groups.length===0&&<tr><td colSpan={8} className="p-6 text-center text-sm text-slate-500">No purchase receipts recorded for this year.</td></tr>}</tbody></table></div>{purchaseData.page.hasMore && <div ref={purchaseSentinelRef} role="status" className="py-3 text-center text-xs text-slate-400">Scroll inside this table to load more purchase groups…</div>}{purchaseLoadingMore && <p role="status" className="py-2 text-center text-xs text-slate-400">Loading more purchase groups…</p>}{purchaseLoadMoreError && <div role="alert" className="p-3 text-center text-sm text-rose-700"><p>{purchaseLoadMoreError}</p><button type="button" onClick={() => void loadMorePurchaseGroups()} className="mt-2 font-semibold text-indigo-600">Retry</button></div>}{purchaseData.page.hasMore && typeof IntersectionObserver === 'undefined' && <div className="py-3 text-center"><button type="button" onClick={() => void loadMorePurchaseGroups()} disabled={purchaseLoadingMore} className="text-sm font-semibold text-indigo-600 disabled:opacity-50">{purchaseLoadingMore ? 'Loading…' : 'Load more purchase groups'}</button></div>}</div></> : null}
@@ -907,61 +963,6 @@ export const Reports: React.FC = () => {
                   </div>
                 </>}
         </section>
-
-        {/* Charts Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Order Status Breakdown */}
-          <div className="bg-white rounded-[28px] shadow-sm border border-[#f1f5f9] p-6">
-            <h3 className="text-lg font-bold text-slate-900 mb-4">Order Status Breakdown</h3>
-            <div className="space-y-4">
-              {[
-                { status: 'Completed', count: statusCounts.completed, color: 'bg-emerald-500' },
-                { status: 'In Progress', count: statusCounts.inProgress, color: 'bg-sky-500' },
-                { status: 'Pending', count: statusCounts.pending, color: 'bg-amber-500' },
-                { status: 'Cancelled', count: statusCounts.cancelled, color: 'bg-rose-500' },
-              ].map((item) => (
-                <div key={item.status} className="space-y-2">
-                  <div className="flex justify-between text-sm font-medium">
-                    <span className="text-slate-600">{item.status}</span>
-                    <span className="font-bold text-slate-900">{item.count} orders</span>
-                  </div>
-                  <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                    <div 
-                      className={`h-2 rounded-full ${item.color} transition-all duration-500`} 
-                      style={{ width: `${totalOrders > 0 ? (item.count / totalOrders) * 100 : 0}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Payment Status Breakdown */}
-          <div className="bg-white rounded-[28px] shadow-sm border border-[#f1f5f9] p-6">
-            <h3 className="text-lg font-bold text-slate-900 mb-4">Payment Status Breakdown</h3>
-            <div className="space-y-4">
-              {[
-                { status: 'Paid', count: paymentCounts.paid, color: 'bg-emerald-500' },
-                { status: 'Pending', count: paymentCounts.pending, color: 'bg-amber-500' },
-                { status: 'Partial', count: paymentCounts.partial, color: 'bg-orange-500' },
-                { status: 'Refunded', count: paymentCounts.refunded, color: 'bg-rose-500' },
-              ].map((item) => (
-                <div key={item.status} className="space-y-2">
-                  <div className="flex justify-between text-sm font-medium">
-                    <span className="text-slate-600">{item.status}</span>
-                    <span className="font-bold text-slate-900">{item.count} orders</span>
-                  </div>
-                  <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                    <div 
-                      className={`h-2 rounded-full ${item.color} transition-all duration-500`} 
-                      style={{ width: `${totalOrders > 0 ? (item.count / totalOrders) * 100 : 0}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
 
       </div>
   );

@@ -14,9 +14,10 @@ import { getProductsPage, type ProductsPageResponse } from '../api';
 import { useAuth } from '../components/AuthContext';
 import type { Product } from '../types';
 import { formatCurrency, getStatusColor, checkStockStatus } from '../utils/helpers';
-import { getStandardForecastUnitKind, resolveForecastUnitKind, type ForecastUnitKind } from '../utils/unitKind';
+import { getStandardForecastUnitKind, type ForecastUnitKind } from '../utils/unitKind';
 import { toCSV, downloadCSV } from '../utils/csv';
 import { toast } from 'sonner';
+import { scheduleDebouncedValue } from '../utils/debounce';
 
 type ProductFormData = {
   name: string;
@@ -52,7 +53,7 @@ function toProductFormData(product: Product): ProductFormData {
     sku: product.sku,
     category: product.category,
     unit: product.unit,
-    unitKind: product.unitKind ?? getStandardForecastUnitKind(product.unit) ?? '',
+    unitKind: product.unitKind ?? '',
     stock: String(product.stock),
     price: String(product.price),
     costPrice: product.costPrice === undefined ? '' : String(product.costPrice),
@@ -62,24 +63,23 @@ function toProductFormData(product: Product): ProductFormData {
   };
 }
 
-function toProductPayload(form: ProductFormData): Omit<Product, 'id'> {
-  const numericValues = [form.stock, form.price, form.costPrice, form.threshold];
+function toProductPayload(form: ProductFormData, includeCostPrice: boolean): Omit<Product, 'id'> {
+  const numericValues = [form.stock, form.price, form.threshold, ...(includeCostPrice ? [form.costPrice] : [])];
   if (!form.name.trim() || !form.sku.trim() || !form.category || !form.unit.trim() || !form.status ||
+      (!form.unitKind && !getStandardForecastUnitKind(form.unit)) ||
       numericValues.some((value) => value.trim() === '' || !Number.isFinite(Number(value)) || Number(value) < 0)) {
     throw new Error('Complete all required product fields with valid values.');
   }
-  const unitKind = resolveForecastUnitKind(form.unit, form.unitKind || undefined);
-  if (!unitKind) throw new Error('Choose whether this nonstandard unit is discrete or continuous before saving.');
 
   return {
     name: form.name.trim(),
     sku: form.sku.trim(),
     category: form.category,
     unit: form.unit.trim(),
-    unitKind,
+    unitKind: form.unitKind || getStandardForecastUnitKind(form.unit) || undefined,
     stock: Number(form.stock),
     price: Number(form.price),
-    costPrice: Number(form.costPrice),
+    ...(includeCostPrice ? { costPrice: Number(form.costPrice) } : {}),
     threshold: Number(form.threshold),
     status: form.status,
     description: form.description.trim(),
@@ -94,6 +94,7 @@ export const Inventory: React.FC = () => {
   const { addProduct, updateProduct, deleteProduct, restockProduct } = useData();
   const { isAdmin } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'glass' | 'aluminum' | 'accessory'>('all');
   const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'healthy'>('all');
   const [batchSize, setBatchSize] = useState<number>(25);
@@ -110,6 +111,8 @@ export const Inventory: React.FC = () => {
   const requestGeneration = useRef(0);
   const loadingMoreRef = useRef(false);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => scheduleDebouncedValue(searchTerm, 300, setDebouncedSearchTerm), [searchTerm]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isRestockModalOpen, setIsRestockModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -142,7 +145,7 @@ export const Inventory: React.FC = () => {
         limit: batchSize,
         category: categoryFilter,
         stock: stockFilter,
-        search: searchTerm,
+        search: debouncedSearchTerm,
       });
       if (requestId !== requestGeneration.current) return;
       setPagedProducts(result.items);
@@ -155,12 +158,12 @@ export const Inventory: React.FC = () => {
     } finally {
       if (requestId === requestGeneration.current) setPageLoading(false);
     }
-  }, [batchSize, categoryFilter, stockFilter, searchTerm]);
+  }, [batchSize, categoryFilter, stockFilter, debouncedSearchTerm]);
 
   useEffect(() => { void loadFirstPage() }, [loadFirstPage]);
 
   const loadMore = useCallback(async () => {
-    if (!pageHasMore || !pageNextCursor || loadingMoreRef.current) return;
+    if (!pageHasMore || !pageNextCursor || loadingMoreRef.current || searchTerm.trim() !== debouncedSearchTerm.trim()) return;
     loadingMoreRef.current = true;
     setLoadingMore(true);
     setLoadingMoreError('');
@@ -171,7 +174,7 @@ export const Inventory: React.FC = () => {
         cursor: pageNextCursor,
         category: categoryFilter,
         stock: stockFilter,
-        search: searchTerm,
+        search: debouncedSearchTerm,
       });
       if (requestId !== requestGeneration.current) return;
       setPagedProducts((current) => [...current, ...result.items]);
@@ -187,7 +190,7 @@ export const Inventory: React.FC = () => {
         setLoadingMore(false);
       }
     }
-  }, [batchSize, pageHasMore, pageNextCursor, categoryFilter, stockFilter, searchTerm]);
+  }, [batchSize, pageHasMore, pageNextCursor, categoryFilter, stockFilter, searchTerm, debouncedSearchTerm]);
 
   useEffect(() => {
     const sentinel = loadMoreRef.current;
@@ -225,7 +228,7 @@ export const Inventory: React.FC = () => {
     if (savingProduct) return;
     setSavingProduct(true);
     try {
-      const payload = toProductPayload(formData);
+      const payload = toProductPayload(formData, isAdmin);
       if (editingProduct) {
         await updateProduct(editingProduct.id, payload);
         toast.success('Product updated successfully');
@@ -367,7 +370,7 @@ export const Inventory: React.FC = () => {
   return (
       <div className="space-y-6 animate-fadeIn">
         {/* Header Actions */}
-        <div className="flex flex-col sm:flex-row gap-4 justify-between">
+        <div className="flex flex-col xl:flex-row gap-4 justify-between">
           <div className="flex flex-col sm:flex-row gap-3">
             {/* Search */}
             <div className="relative">
@@ -425,16 +428,14 @@ export const Inventory: React.FC = () => {
             >
               <Download className="h-4 w-4" /> {exportingCsv ? 'Exporting…' : 'Export CSV'}
             </button>
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => handleOpenModal()}
-                className="btn-primary flex items-center gap-2"
-              >
-                <Plus className="w-5 h-5" />
-                Add Product
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => handleOpenModal()}
+              className="btn-primary flex items-center gap-2"
+            >
+              <Plus className="w-5 h-5" />
+              Add Product
+            </button>
           </div>
         </div>
 
@@ -540,16 +541,14 @@ export const Inventory: React.FC = () => {
                           >
                             <RefreshCw className="w-4 h-4" />
                           </button>
-                          {isAdmin && (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenModal(product)}
-                              className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                              title="Edit"
-                            >
-                              <Edit2 className="w-4 h-4" />
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleOpenModal(product)}
+                            className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                            title="Edit"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
                           {isAdmin && (
                             <button
                               type="button"
@@ -589,17 +588,13 @@ export const Inventory: React.FC = () => {
               <p className="mx-auto mt-1 max-w-sm text-sm text-gray-500">
                 No products are available yet. Add a product from the inventory controls to begin.
               </p>
-              {isAdmin ? (
-                <button
-                  type="button"
-                  onClick={() => handleOpenModal()}
-                  className="mt-4 inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-amber-700"
-                >
-                  <Plus className="h-4 w-4" /> Add your first product
-                </button>
-              ) : (
-                <p className="mt-4 text-sm text-slate-600">Ask an admin to add the first product.</p>
-              )}
+              <button
+                type="button"
+                onClick={() => handleOpenModal()}
+                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-amber-700"
+              >
+                <Plus className="h-4 w-4" /> Add your first product
+              </button>
             </div>
           )}
 
@@ -693,14 +688,7 @@ export const Inventory: React.FC = () => {
                     <select
                       name="unit"
                       value={formData.unit}
-                      onChange={(e) => {
-                        const unit = e.target.value;
-                        setFormData((current) => ({
-                          ...current,
-                          unit,
-                          unitKind: getStandardForecastUnitKind(unit) ?? (unit === current.unit ? current.unitKind : ''),
-                        }));
-                      }}
+                      onChange={(e) => setFormData((current) => ({ ...current, unit: e.target.value, unitKind: getStandardForecastUnitKind(e.target.value) ?? current.unitKind }))}
                       className="input"
                       required
                     >
@@ -715,27 +703,14 @@ export const Inventory: React.FC = () => {
                       <option value="sheet">sheet</option>
                       <option value="length">length</option>
                     </select>
-                  </div>
-                  
-                  <div>
-                    <label className="label" htmlFor="product-unit-kind">Forecast quantity type</label>
-                    <select
-                      id="product-unit-kind"
-                      name="unitKind"
-                      value={getStandardForecastUnitKind(formData.unit) ?? formData.unitKind}
-                      onChange={(e) => setFormData((current) => ({ ...current, unitKind: e.target.value as ForecastUnitKind | '' }))}
-                      className="input"
-                      required={Boolean(formData.unit) && !getStandardForecastUnitKind(formData.unit)}
-                      disabled={!formData.unit || Boolean(getStandardForecastUnitKind(formData.unit))}
-                    >
-                      <option value="">Choose mapping for this unit</option>
-                      <option value="discrete">Discrete — forecasts round up to whole units</option>
-                      <option value="continuous">Continuous — forecasts retain decimals</option>
+                    <label className="label mt-3" htmlFor="product-unit-kind">Forecast quantity type</label>
+                    <select id="product-unit-kind" name="unitKind" value={getStandardForecastUnitKind(formData.unit) ?? formData.unitKind} onChange={(e) => setFormData((current) => ({ ...current, unitKind: e.target.value as ForecastUnitKind | '' }))} className="input" required={Boolean(formData.unit) && !getStandardForecastUnitKind(formData.unit)} disabled={!formData.unit || Boolean(getStandardForecastUnitKind(formData.unit))}>
+                      <option value="">Choose mapping for this unit</option><option value="discrete">Discrete — forecasts round up to whole units</option><option value="continuous">Continuous — forecasts retain decimals</option>
                     </select>
                     <p className="mt-1 text-xs text-slate-500">Standard labels are mapped automatically. Other labels require an explicit choice.</p>
                   </div>
 
-                  <div>
+                  {isAdmin && <div>
                     <label className="label">Reference Cost (₱)</label>
                     <input
                       type="number"
@@ -747,7 +722,7 @@ export const Inventory: React.FC = () => {
                       step="0.01"
                       required
                     />
-                  </div>
+                  </div>}
 
                   <div>
                     <label className="label">Reference Selling Price (₱)</label>
