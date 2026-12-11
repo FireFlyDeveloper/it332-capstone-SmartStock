@@ -6,14 +6,14 @@
  */
 
 import { isDbSyncActive } from '../db/syncState.js';
-import { getAnalyticsOrderSummaryDb, getDashboardOrderSummaryDb, listAnnualPurchasesPageDb, listDemandForecastPageDb, listDemandForecastMonthlyHistoryDb, listItemMovementPageDb, listMonthlySalesTrendDb, listMonthlyStockMovementAggregatesDb, listOutboundMovementByUnitDb, listRecentActivityDb, listInsightMovementSummaryDb, listInsightPurchaseSummaryDb, listInsightYtdPurchaseSummaryDb, listInsightInventorySummaryDb } from '../db/postgresStore.js';
+import { getAnalyticsOrderSummaryDb, getDashboardOrderSummaryDb, listAnnualPurchasesPageDb, listDemandForecastPageDb, listDemandForecastMonthlyHistoryDb, listItemMovementPageDb, listMonthlySalesTrendDb, listMonthlyStockMovementAggregatesDb, listOutboundMovementByUnitDb, listRecentActivityDb, listInsightMovementSummaryDb, listInsightPurchaseEstimateSummaryDb, listInsightYtdPurchaseEstimateSummaryDb, listInsightInventorySummaryDb } from '../db/postgresStore.js';
 import { listProducts, listProductMovements } from '../inventory/store.js';
 import { listOrders } from '../orders/store.js';
 import { buildInventoryInsightSummary } from '../inventory/service.js';
 import {
   buildAnnualPurchaseSummary,
   buildAnalyticsOrderSummary,
-  buildYtdInboundPurchaseSummary,
+  buildYtdInboundReferenceEstimateSummary,
   buildDashboardOrderSummary,
   buildMonthlyOutboundQuantities,
   buildMonthlyStockMovementByUnit,
@@ -41,6 +41,9 @@ import {
 function listAllMovements() {
   return listProducts().flatMap((product) => listProductMovements(product.id) ?? []);
 }
+
+export const PROCUREMENT_REFERENCE_ESTIMATE_FORMULA = 'For each inbound stock receipt in the selected UTC calendar year, multiply received quantity by the product’s current listed selling price; sum those line estimates.';
+export const PROCUREMENT_REFERENCE_ESTIMATE_DISCLAIMER = 'Monetary values are estimates based on reference selling prices and do not represent actual procurement expenditures or supplier acquisition costs. The current listed price is applied to past receipts. Receipts without a current reference selling price are excluded from the estimate and reported separately.';
 
 export async function getSalesTrends(range?: DashboardSalesRange, now = new Date()) {
   if (isDbSyncActive()) {
@@ -86,7 +89,12 @@ export async function getAnnualPurchasesPage(year: number, limit: number, cursor
   if (isDbSyncActive()) {
     const page = await listAnnualPurchasesPageDb({ year, limit, cursor });
     if (!page) throw new Error('PostgreSQL is unavailable for annual purchase pagination');
-    return { year, ...page };
+    return {
+      year,
+      ...page,
+      estimateFormula: PROCUREMENT_REFERENCE_ESTIMATE_FORMULA,
+      estimateDisclaimer: PROCUREMENT_REFERENCE_ESTIMATE_DISCLAIMER,
+    };
   }
 
   const groups = getAnnualPurchases(year);
@@ -95,6 +103,12 @@ export async function getAnnualPurchasesPage(year: number, limit: number, cursor
     year,
     groups: paginated.rows,
     totalSpend: groups.reduce((sum, row) => sum + row.totalCost, 0),
+    totalReferenceValue: groups.reduce((sum, row) => sum + (row.estimatedReferenceValue ?? 0), 0),
+    referencePricedReceiptCount: groups.reduce((sum, row) => sum + (row.referenceSellingPrice === null ? 0 : row.transactionCount), 0),
+    referenceUnpricedReceiptCount: groups.reduce((sum, row) => sum + (row.referenceSellingPrice === null ? row.transactionCount : 0), 0),
+    referenceUnpricedQuantity: groups.reduce((sum, row) => sum + (row.referenceSellingPrice === null ? row.totalQuantity : 0), 0),
+    estimateFormula: PROCUREMENT_REFERENCE_ESTIMATE_FORMULA,
+    estimateDisclaimer: PROCUREMENT_REFERENCE_ESTIMATE_DISCLAIMER,
     unpricedReceiptCount: groups.reduce((sum, row) => sum + row.unpricedReceiptCount, 0),
     unpricedQuantity: groups.reduce((sum, row) => sum + row.unpricedQuantity, 0),
     pricedReceiptCount: groups.reduce((sum, row) => sum + row.transactionCount - row.unpricedReceiptCount, 0),
@@ -135,20 +149,25 @@ export async function getInsightMovementSummary(startAt?: Date, endAt?: Date) {
   return [...totals.values()].sort((a, b) => a.unit.localeCompare(b.unit));
 }
 
-export async function getInsightPurchaseSummary(startAt?: Date, endAt?: Date) {
+export async function getInsightPurchaseEstimateSummary(startAt?: Date, endAt?: Date) {
   if (isDbSyncActive()) {
-    const summary = await listInsightPurchaseSummaryDb(startAt, endAt);
+    const summary = await listInsightPurchaseEstimateSummaryDb(startAt, endAt);
     if (!summary) throw new Error('PostgreSQL is unavailable for insight purchase summary');
     return summary;
   }
+  const products = new Map(listProducts().map((product) => [product.id, product]));
   const movements = listAllMovements().filter((movement) => {
     const at = Date.parse(movement.occurredAt);
     return movement.type === 'inbound' && Number.isFinite(at) && (!startAt || at >= startAt.getTime()) && (!endAt || at < endAt.getTime());
   });
+  const referencePriced = movements.flatMap((movement) => {
+    const price = products.get(movement.productId)?.price;
+    return price === undefined || price === null ? [] : [{ quantity: movement.quantity, price }];
+  });
   return {
-    recordedCost: movements.reduce((sum, movement) => sum + (movement.unitCost === undefined ? 0 : movement.quantity * movement.unitCost), 0),
-    pricedReceipts: movements.filter((movement) => movement.unitCost !== undefined).length,
-    unpricedReceipts: movements.filter((movement) => movement.unitCost === undefined).length,
+    estimatedValueAtReferencePrices: referencePriced.reduce((sum, row) => sum + row.quantity * row.price, 0),
+    referencePricedReceipts: referencePriced.length,
+    referenceUnpricedReceipts: movements.length - referencePriced.length,
   };
 }
 
@@ -168,12 +187,12 @@ export async function getInsightAnnualMaterialSummary(startAt?: Date, endAt?: Da
   const now = endAt ?? new Date();
   const year = startAt?.getUTCFullYear() ?? now.getUTCFullYear();
   const summary = isDbSyncActive()
-    ? await listInsightYtdPurchaseSummaryDb(year, now)
-    : buildYtdInboundPurchaseSummary(listAllMovements(), listProducts(), now);
+    ? await listInsightYtdPurchaseEstimateSummaryDb(year, now)
+    : buildYtdInboundReferenceEstimateSummary(listAllMovements(), listProducts(), now);
   if (!summary) throw new Error('PostgreSQL is unavailable for YTD inbound purchase summary');
   return {
     year: summary.year,
-    byCategory: summary.categories.map((row) => ({ category: row.category, recordedCost: row.totalCost, pricedReceipts: row.pricedReceipts, unpricedReceipts: row.unpricedReceipts })),
+    byCategory: summary.categories.map((row) => ({ category: row.category, estimatedValueAtReferencePrices: row.estimatedValueAtReferencePrices, referencePricedReceipts: row.referencePricedReceipts, referenceUnpricedReceipts: row.referenceUnpricedReceipts })),
     quantityByCategoryAndUnit: summary.categoryUnits.map((row) => ({ category: row.category, unit: row.unit, quantity: row.totalQuantity })),
   };
 }
@@ -255,9 +274,15 @@ export async function getDemandForecastBacktest(
   return buildDemandForecastBacktest(listOrders(), productId, backtestMonths, historyMonths, now);
 }
 
-export async function getDemandForecastPage(historyMonths: number, limit: number, cursor: DemandForecastCursor | null, now = new Date()) {
+export async function getDemandForecastPage(
+  historyMonths: number,
+  limit: number,
+  cursor: DemandForecastCursor | null,
+  now = new Date(),
+  includeInsufficientHistory = false,
+) {
   if (isDbSyncActive()) {
-    const page = await listDemandForecastPageDb({ now, historyMonths, limit, cursor });
+    const page = await listDemandForecastPageDb({ now, historyMonths, limit, cursor, includeInsufficientHistory });
     if (!page) throw new Error('PostgreSQL is unavailable for demand-forecast pagination');
     return {
       method: 'simple_exponential_smoothing' as const,
@@ -272,7 +297,7 @@ export async function getDemandForecastPage(historyMonths: number, limit: number
       page: page.page,
     };
   }
-  return paginateDemandForecast(getDemandForecast(historyMonths, now), limit, cursor);
+  return paginateDemandForecast(getDemandForecast(historyMonths, now), limit, cursor, includeInsufficientHistory);
 }
 
 export function getForecast(quantities: number[], alpha = 0.3) {

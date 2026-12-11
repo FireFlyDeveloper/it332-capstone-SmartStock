@@ -178,6 +178,46 @@ export function buildYtdInboundPurchaseSummary(movements: StockMovement[], produ
   return { year, categories: sort([...category.values()]), categoryUnits: sort([...categoryUnit.values()]).sort((a, b) => a.category.localeCompare(b.category) || a.unit.localeCompare(b.unit)) };
 }
 
+export interface YtdInboundReferenceEstimateRow {
+  category: string; transactionCount: number; totalQuantity: number; estimatedValueAtReferencePrices: number;
+  referencePricedReceipts: number; referenceUnpricedReceipts: number; referencePricedQuantity: number; referenceUnpricedQuantity: number;
+}
+
+export function buildYtdInboundReferenceEstimateSummary(movements: StockMovement[], products: Product[], now = new Date()) {
+  const year = now.getUTCFullYear();
+  const end = now.getTime();
+  const productById = new Map(products.map((product) => [product.id, product]));
+  const category = new Map<string, YtdInboundReferenceEstimateRow>();
+  const categoryUnit = new Map<string, YtdInboundReferenceEstimateRow & { unit: string }>();
+  for (const movement of movements) {
+    const timestamp = Date.parse(movement.occurredAt);
+    if (movement.type !== 'inbound' || !Number.isFinite(timestamp) || timestamp < Date.UTC(year, 0, 1) || timestamp > end) continue;
+    const product = productById.get(movement.productId);
+    const categoryName = product?.category ?? 'unknown';
+    const unit = product?.unit?.trim() || 'unknown';
+    const empty = { transactionCount: 0, totalQuantity: 0, estimatedValueAtReferencePrices: 0, referencePricedReceipts: 0, referenceUnpricedReceipts: 0, referencePricedQuantity: 0, referenceUnpricedQuantity: 0 };
+    const apply = (row: YtdInboundReferenceEstimateRow) => {
+      row.transactionCount += 1; row.totalQuantity += movement.quantity;
+      if (product?.price === undefined || product.price === null) {
+        row.referenceUnpricedReceipts += 1; row.referenceUnpricedQuantity += movement.quantity;
+      } else {
+        row.referencePricedReceipts += 1; row.referencePricedQuantity += movement.quantity;
+        row.estimatedValueAtReferencePrices += movement.quantity * product.price;
+      }
+    };
+    const cat = category.get(categoryName) ?? { ...empty, category: categoryName };
+    apply(cat); category.set(categoryName, cat);
+    const key = JSON.stringify([categoryName, unit]);
+    const cu = categoryUnit.get(key) ?? { ...empty, category: categoryName, unit };
+    apply(cu); categoryUnit.set(key, cu);
+  }
+  return {
+    year,
+    categories: [...category.values()].sort((a, b) => a.category.localeCompare(b.category)),
+    categoryUnits: [...categoryUnit.values()].sort((a, b) => a.category.localeCompare(b.category) || a.unit.localeCompare(b.unit)),
+  };
+}
+
 function monthOrdinal(month: string): number {
   return Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
 }
@@ -410,6 +450,8 @@ export interface AnnualPurchaseSummaryRow {
   transactionCount: number;
   totalQuantity: number;
   totalCost: number;
+  referenceSellingPrice: number | null;
+  estimatedReferenceValue: number | null;
   unpricedReceiptCount: number;
   unpricedQuantity: number;
 }
@@ -729,11 +771,16 @@ export function buildAnnualPurchaseSummary(
       transactionCount: 0,
       totalQuantity: 0,
       totalCost: 0,
+      referenceSellingPrice: product && Number.isFinite(product.price) ? product.price : null,
+      estimatedReferenceValue: product && Number.isFinite(product.price) ? 0 : null,
       unpricedReceiptCount: 0,
       unpricedQuantity: 0,
     };
     current.transactionCount += 1;
     current.totalQuantity += movement.quantity;
+    if (current.referenceSellingPrice !== null) {
+      current.estimatedReferenceValue = roundTwo((current.estimatedReferenceValue ?? 0) + movement.quantity * current.referenceSellingPrice);
+    }
     if (movement.unitCost === undefined) {
       current.unpricedReceiptCount += 1;
       current.unpricedQuantity += movement.quantity;
@@ -1109,18 +1156,25 @@ export function buildDemandForecastBacktest(
 
 export interface DemandForecastCursor { name: string; productId: string }
 
-export function paginateDemandForecast(report: DemandForecastReport, limit: number, cursor: DemandForecastCursor | null = null) {
+export function paginateDemandForecast(
+  report: DemandForecastReport,
+  limit: number,
+  cursor: DemandForecastCursor | null = null,
+  includeInsufficientHistory = false,
+) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error('limit must be an integer between 1 and 100');
   const compare = (left: DemandForecastProduct, right: DemandForecastProduct) => {
     if (left.name !== right.name) return left.name < right.name ? -1 : 1;
     if (left.productId === right.productId) return 0;
     return left.productId < right.productId ? -1 : 1;
   };
-  const available = report.products.filter((product) => product.forecastQuantity !== null).sort(compare);
+  const pageCandidates = report.products
+    .filter((product) => includeInsufficientHistory || product.forecastQuantity !== null)
+    .sort(compare);
   const afterCursor = cursor
-    ? available.filter((product) => product.name > cursor.name
+    ? pageCandidates.filter((product) => product.name > cursor.name
       || (product.name === cursor.name && product.productId > cursor.productId))
-    : available;
+    : pageCandidates;
   const lookahead = afterCursor.slice(0, limit + 1);
   const products = lookahead.slice(0, limit);
   const hasMore = lookahead.length > limit;
@@ -1130,7 +1184,7 @@ export function paginateDemandForecast(report: DemandForecastReport, limit: numb
     products,
     page: {
       limit,
-      totalCount: available.length,
+      totalCount: pageCandidates.length,
       hasMore,
       nextCursor: hasMore && last ? { name: last.name, productId: last.productId } : null,
     },

@@ -152,13 +152,19 @@ export interface AnnualPurchaseDbPage {
     transactionCount: number;
     totalQuantity: number;
     totalCost: number;
+    referenceSellingPrice: number | null;
+    estimatedReferenceValue: number | null;
     unpricedReceiptCount: number;
     unpricedQuantity: number;
   }>;
   totalSpend: number;
+  totalReferenceValue: number;
   unpricedReceiptCount: number;
   unpricedQuantity: number;
   pricedReceiptCount: number;
+  referencePricedReceiptCount: number;
+  referenceUnpricedReceiptCount: number;
+  referenceUnpricedQuantity: number;
   page: {
     limit: number;
     totalCount: number;
@@ -186,6 +192,8 @@ export async function listAnnualPurchasesPageDb(input: {
         COALESCE(p.unit, 'unknown') AS unit,
         COUNT(*)::int AS transaction_count,
         SUM(m.quantity)::numeric AS total_quantity,
+        MAX(p.unit_price)::numeric AS reference_selling_price,
+        SUM(m.quantity * p.unit_price)::numeric AS estimated_reference_value,
         COALESCE(SUM(m.quantity * m.unit_cost), 0)::numeric AS total_cost,
         COUNT(*) FILTER (WHERE m.unit_cost IS NULL)::int AS unpriced_receipt_count,
         COALESCE(SUM(m.quantity) FILTER (WHERE m.unit_cost IS NULL), 0)::numeric AS unpriced_quantity
@@ -204,13 +212,18 @@ export async function listAnnualPurchasesPageDb(input: {
     ), totals AS (
       SELECT COUNT(*)::int AS total_count,
         COALESCE(SUM(total_cost), 0)::numeric AS total_spend,
+        COALESCE(SUM(estimated_reference_value), 0)::numeric AS total_reference_value,
         COALESCE(SUM(unpriced_receipt_count), 0)::int AS unpriced_receipt_count,
         COALESCE(SUM(unpriced_quantity), 0)::numeric AS unpriced_quantity,
-        COALESCE(SUM(transaction_count - unpriced_receipt_count), 0)::int AS priced_receipt_count
+        COALESCE(SUM(transaction_count - unpriced_receipt_count), 0)::int AS priced_receipt_count,
+        COALESCE(SUM(transaction_count) FILTER (WHERE reference_selling_price IS NOT NULL), 0)::int AS reference_priced_receipt_count,
+        COALESCE(SUM(transaction_count) FILTER (WHERE reference_selling_price IS NULL), 0)::int AS reference_unpriced_receipt_count,
+        COALESCE(SUM(total_quantity) FILTER (WHERE reference_selling_price IS NULL), 0)::numeric AS reference_unpriced_quantity
       FROM grouped
     )
-    SELECT totals.total_count, totals.total_spend, totals.unpriced_receipt_count,
-      totals.unpriced_quantity, totals.priced_receipt_count,
+    SELECT totals.total_count, totals.total_spend, totals.total_reference_value, totals.unpriced_receipt_count,
+      totals.unpriced_quantity, totals.priced_receipt_count, totals.reference_priced_receipt_count,
+      totals.reference_unpriced_receipt_count, totals.reference_unpriced_quantity,
       COALESCE((SELECT jsonb_agg(to_jsonb(page_rows) ORDER BY page_rows.material_type COLLATE "C", page_rows.supplier COLLATE "C", page_rows.product_id COLLATE "C") FROM page_rows), '[]'::jsonb) AS page_items
     FROM totals
   `, [start, end, input.cursor?.materialType ?? null, input.cursor?.supplier ?? null, input.cursor?.productId ?? null, input.limit + 1]);
@@ -227,6 +240,8 @@ export async function listAnnualPurchasesPageDb(input: {
     transactionCount: Number(item.transaction_count ?? 0),
     totalQuantity: Number(item.total_quantity ?? 0),
     totalCost: Number(item.total_cost ?? 0),
+    referenceSellingPrice: item.reference_selling_price === null || item.reference_selling_price === undefined ? null : Number(item.reference_selling_price),
+    estimatedReferenceValue: item.estimated_reference_value === null || item.estimated_reference_value === undefined ? null : Number(item.estimated_reference_value),
     unpricedReceiptCount: Number(item.unpriced_receipt_count ?? 0),
     unpricedQuantity: Number(item.unpriced_quantity ?? 0),
   }));
@@ -235,9 +250,13 @@ export async function listAnnualPurchasesPageDb(input: {
   return {
     groups,
     totalSpend: Number(row.total_spend ?? 0),
+    totalReferenceValue: Number(row.total_reference_value ?? 0),
     unpricedReceiptCount: Number(row.unpriced_receipt_count ?? 0),
     unpricedQuantity: Number(row.unpriced_quantity ?? 0),
     pricedReceiptCount: Number(row.priced_receipt_count ?? 0),
+    referencePricedReceiptCount: Number(row.reference_priced_receipt_count ?? 0),
+    referenceUnpricedReceiptCount: Number(row.reference_unpriced_receipt_count ?? 0),
+    referenceUnpricedQuantity: Number(row.reference_unpriced_quantity ?? 0),
     page: {
       limit: input.limit,
       totalCount: Number(row.total_count ?? 0),
@@ -657,26 +676,27 @@ export async function listInsightMovementSummaryDb(startAt?: Date, endAt?: Date)
   return rows.map((row) => ({ unit: String(row.unit), inboundQuantity: Number(row.inbound_quantity), outboundQuantity: Number(row.outbound_quantity), inboundCount: Number(row.inbound_count), outboundCount: Number(row.outbound_count) }));
 }
 
-export async function listInsightPurchaseSummaryDb(startAt?: Date, endAt?: Date): Promise<{ recordedCost: number; pricedReceipts: number; unpricedReceipts: number } | null> {
+export async function listInsightPurchaseEstimateSummaryDb(startAt?: Date, endAt?: Date): Promise<{ estimatedValueAtReferencePrices: number; referencePricedReceipts: number; referenceUnpricedReceipts: number } | null> {
   const pool = getPool();
   if (!pool) return null;
   const { rows } = await pool.query(`
-    SELECT COALESCE(SUM(m.quantity * m.unit_cost), 0)::numeric AS recorded_cost,
-      COUNT(*) FILTER (WHERE m.unit_cost IS NOT NULL)::int AS priced_receipts,
-      COUNT(*) FILTER (WHERE m.unit_cost IS NULL)::int AS unpriced_receipts
+    SELECT COALESCE(SUM(m.quantity * p.unit_price) FILTER (WHERE p.unit_price IS NOT NULL), 0)::numeric AS estimated_value_at_reference_prices,
+      COUNT(*) FILTER (WHERE p.unit_price IS NOT NULL)::int AS reference_priced_receipts,
+      COUNT(*) FILTER (WHERE p.unit_price IS NULL)::int AS reference_unpriced_receipts
     FROM stock_movements m
+    LEFT JOIN products p ON p.id = m.product_id AND p.deleted_at IS NULL
     WHERE m.type = 'inbound'
       AND ($1::timestamptz IS NULL OR m.occurred_at >= $1)
       AND ($2::timestamptz IS NULL OR m.occurred_at < $2)
   `, [startAt ?? null, endAt ?? null]);
   const row = rows[0];
-  return row ? { recordedCost: Number(row.recorded_cost), pricedReceipts: Number(row.priced_receipts), unpricedReceipts: Number(row.unpriced_receipts) } : null;
+  return row ? { estimatedValueAtReferencePrices: Number(row.estimated_value_at_reference_prices), referencePricedReceipts: Number(row.reference_priced_receipts), referenceUnpricedReceipts: Number(row.reference_unpriced_receipts) } : null;
 }
 
-export async function listInsightYtdPurchaseSummaryDb(year = new Date().getUTCFullYear(), now = new Date()): Promise<{
+export async function listInsightYtdPurchaseEstimateSummaryDb(year = new Date().getUTCFullYear(), now = new Date()): Promise<{
   year: number;
-  categories: Array<{ category: string; transactionCount: number; totalQuantity: number; totalCost: number; pricedReceipts: number; unpricedReceipts: number; pricedQuantity: number; unpricedQuantity: number }>;
-  categoryUnits: Array<{ category: string; unit: string; transactionCount: number; totalQuantity: number; totalCost: number; pricedReceipts: number; unpricedReceipts: number; pricedQuantity: number; unpricedQuantity: number }>;
+  categories: Array<{ category: string; transactionCount: number; totalQuantity: number; estimatedValueAtReferencePrices: number; referencePricedReceipts: number; referenceUnpricedReceipts: number; referencePricedQuantity: number; referenceUnpricedQuantity: number }>;
+  categoryUnits: Array<{ category: string; unit: string; transactionCount: number; totalQuantity: number; estimatedValueAtReferencePrices: number; referencePricedReceipts: number; referenceUnpricedReceipts: number; referencePricedQuantity: number; referenceUnpricedQuantity: number }>;
 } | null> {
   const pool = getPool();
   if (!pool) return null;
@@ -684,7 +704,7 @@ export async function listInsightYtdPurchaseSummaryDb(year = new Date().getUTCFu
   const { rows } = await pool.query(`
     WITH inbound_materials AS (
       SELECT COALESCE(NULLIF(p.category, ''), 'unknown') AS category,
-        COALESCE(NULLIF(BTRIM(p.unit), ''), 'unknown') AS unit, m.quantity, m.unit_cost
+        COALESCE(NULLIF(BTRIM(p.unit), ''), 'unknown') AS unit, m.quantity, p.unit_price AS reference_price
       FROM stock_movements m
       LEFT JOIN products p ON p.id = m.product_id AND p.deleted_at IS NULL
       WHERE m.type = 'inbound' AND m.occurred_at >= $1::timestamptz AND m.occurred_at <= $2::timestamptz
@@ -692,23 +712,23 @@ export async function listInsightYtdPurchaseSummaryDb(year = new Date().getUTCFu
     SELECT category, unit,
       COUNT(*)::int AS transaction_count,
       COALESCE(SUM(quantity), 0)::numeric AS total_quantity,
-      COALESCE(SUM(quantity * unit_cost) FILTER (WHERE unit_cost IS NOT NULL), 0)::numeric AS total_cost,
-      COUNT(*) FILTER (WHERE unit_cost IS NOT NULL)::int AS priced_receipts,
-      COUNT(*) FILTER (WHERE unit_cost IS NULL)::int AS unpriced_receipts,
-      COALESCE(SUM(quantity) FILTER (WHERE unit_cost IS NOT NULL), 0)::numeric AS priced_quantity,
-      COALESCE(SUM(quantity) FILTER (WHERE unit_cost IS NULL), 0)::numeric AS unpriced_quantity
+      COALESCE(SUM(quantity * reference_price) FILTER (WHERE reference_price IS NOT NULL), 0)::numeric AS estimated_value_at_reference_prices,
+      COUNT(*) FILTER (WHERE reference_price IS NOT NULL)::int AS reference_priced_receipts,
+      COUNT(*) FILTER (WHERE reference_price IS NULL)::int AS reference_unpriced_receipts,
+      COALESCE(SUM(quantity) FILTER (WHERE reference_price IS NOT NULL), 0)::numeric AS reference_priced_quantity,
+      COALESCE(SUM(quantity) FILTER (WHERE reference_price IS NULL), 0)::numeric AS reference_unpriced_quantity
     FROM inbound_materials
     GROUP BY category, unit
     ORDER BY category COLLATE "C", unit COLLATE "C"
   `, [startAt, now]);
   const categoryMap = new Map<string, Record<string, number | string>>();
   const mapped = rows.map((row) => ({ category: String(row.category), unit: String(row.unit),
-    transactionCount: Number(row.transaction_count), totalQuantity: Number(row.total_quantity), totalCost: Number(row.total_cost),
-    pricedReceipts: Number(row.priced_receipts), unpricedReceipts: Number(row.unpriced_receipts),
-    pricedQuantity: Number(row.priced_quantity), unpricedQuantity: Number(row.unpriced_quantity) }));
+    transactionCount: Number(row.transaction_count), totalQuantity: Number(row.total_quantity), estimatedValueAtReferencePrices: Number(row.estimated_value_at_reference_prices),
+    referencePricedReceipts: Number(row.reference_priced_receipts), referenceUnpricedReceipts: Number(row.reference_unpriced_receipts),
+    referencePricedQuantity: Number(row.reference_priced_quantity), referenceUnpricedQuantity: Number(row.reference_unpriced_quantity) }));
   for (const row of mapped) {
-    const current = categoryMap.get(row.category) ?? { category: row.category, transactionCount: 0, totalQuantity: 0, totalCost: 0, pricedReceipts: 0, unpricedReceipts: 0, pricedQuantity: 0, unpricedQuantity: 0 };
-    for (const field of ['transactionCount', 'totalQuantity', 'totalCost', 'pricedReceipts', 'unpricedReceipts', 'pricedQuantity', 'unpricedQuantity'] as const) current[field] = Number(current[field]) + row[field];
+    const current = categoryMap.get(row.category) ?? { category: row.category, transactionCount: 0, totalQuantity: 0, estimatedValueAtReferencePrices: 0, referencePricedReceipts: 0, referenceUnpricedReceipts: 0, referencePricedQuantity: 0, referenceUnpricedQuantity: 0 };
+    for (const field of ['transactionCount', 'totalQuantity', 'estimatedValueAtReferencePrices', 'referencePricedReceipts', 'referenceUnpricedReceipts', 'referencePricedQuantity', 'referenceUnpricedQuantity'] as const) current[field] = Number(current[field]) + row[field];
     categoryMap.set(row.category, current);
   }
   return { year, categories: [...categoryMap.values()] as never, categoryUnits: mapped };
@@ -1142,6 +1162,7 @@ export async function listDemandForecastPageDb(input: {
   historyMonths: number;
   limit: number;
   cursor: { name: string; productId: string } | null;
+  includeInsufficientHistory?: boolean;
 }): Promise<DemandForecastDbPage | null> {
   const pool = getPool();
   if (!pool) return null;
@@ -1210,7 +1231,7 @@ export async function listDemandForecastPageDb(input: {
       FROM report_rows
     ), page_rows AS (
       SELECT * FROM report_rows
-      WHERE forecast_quantity IS NOT NULL
+      WHERE ($6::boolean OR forecast_quantity IS NOT NULL)
         AND ($3::text IS NULL OR name COLLATE "C" > $3::text COLLATE "C"
           OR (name COLLATE "C" = $3::text COLLATE "C" AND product_id COLLATE "C" > $4::text COLLATE "C"))
       ORDER BY name COLLATE "C" ASC, product_id COLLATE "C" ASC
@@ -1218,10 +1239,10 @@ export async function listDemandForecastPageDb(input: {
     )
     SELECT totals.product_count, totals.available_forecasts, totals.insufficient_history,
       totals.below_reorder_point, totals.recommended_order_quantity,
-      (SELECT COUNT(*)::int FROM report_rows WHERE forecast_quantity IS NOT NULL) AS total_count,
+      (SELECT COUNT(*)::int FROM report_rows WHERE ($6::boolean OR forecast_quantity IS NOT NULL)) AS total_count,
       COALESCE((SELECT jsonb_agg(to_jsonb(page_rows) ORDER BY page_rows.name COLLATE "C", page_rows.product_id COLLATE "C") FROM page_rows), '[]'::jsonb) AS page_items
     FROM totals
-  `, [input.now, input.historyMonths, input.cursor?.name ?? null, input.cursor?.productId ?? null, input.limit + 1]);
+  `, [input.now, input.historyMonths, input.cursor?.name ?? null, input.cursor?.productId ?? null, input.limit + 1, input.includeInsufficientHistory ?? false]);
   const result = rows[0];
   if (!result) return null;
   const rawItems = (typeof result.page_items === 'string' ? JSON.parse(result.page_items) : result.page_items ?? []) as Record<string, unknown>[];

@@ -26,16 +26,33 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 function titleFor(report: ReportDto): string {
+  if (report.report === 'spending') return 'Estimated Annual Procurement Spending';
   return report.report
     .split('_')
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ');
 }
 
+export function buildPdfReportNotes(report: ReportDto): string[] {
+  return [
+    ...('formula' in report ? [`Formula: ${report.formula}`] : []),
+    ...('disclaimer' in report ? [`Disclaimer: ${report.disclaimer}`] : []),
+  ];
+}
+
 function labelFor(key: string): string {
   const labels: Record<string, string> = {
     totalCost: 'Recorded Cost',
     totalSpend: 'Recorded Spend',
+    estimatedAnnualValueAtReferencePrices: 'Estimated Annual Value at Reference Prices',
+    estimatedValueAtReferencePrices: 'Estimated Value at Reference Prices',
+    percentageOfEstimatedValue: 'Share of Estimated Value',
+    referencePricedReceiptCount: 'Receipts With Reference Price',
+    referenceUnpricedReceiptCount: 'Receipts Missing Reference Price',
+    referencePricedQuantity: 'Quantity With Reference Price',
+    referenceUnpricedQuantity: 'Quantity Missing Reference Price',
+    referenceSellingPrice: 'Current Reference Selling Price',
+    estimatedReferenceValue: 'Estimated Value at Reference Price',
     unitPrice: 'Listed Price',
     costPrice: 'Unit Cost',
     inventoryValue: 'Inventory Value',
@@ -295,6 +312,10 @@ export async function exportReportPdf(report: ReportDto): Promise<Buffer> {
     doc.moveDown(0.2);
     const period = 'year' in report ? `Reporting year: ${report.year}` : '';
     if (period) doc.font('Helvetica').fontSize(9).fillColor('#475569').text(period);
+    for (const note of buildPdfReportNotes(report)) {
+      doc.font('Helvetica').fontSize(8).fillColor('#475569')
+        .text(note, { width: doc.page.width - doc.page.margins.left - doc.page.margins.right });
+    }
     if ('generatedAt' in report) {
       doc.font('Helvetica').fontSize(8).fillColor('#64748b').text(`Generated: ${formatValue(report.generatedAt, 'generatedAt')}`);
     }

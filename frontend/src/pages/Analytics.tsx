@@ -128,6 +128,7 @@ export const Analytics: React.FC = () => {
   const [forecastGraphProductId, setForecastGraphProductId] = useState<string | null>(null);
   const [forecastPage, setForecastPage] = useState<DemandForecastPageResponse['page'] | null>(null);
   const [forecastMetadata, setForecastMetadata] = useState<Pick<DemandForecastPageResponse, 'method' | 'alpha' | 'horizonMonths' | 'minimumPositiveMonths' | 'historyMonths' | 'assumption'> | null>(null);
+  const [forecastSummary, setForecastSummary] = useState<{ productCount: number; availableForecasts: number; insufficientHistory: number } | null>(null);
   const [forecastLoadingMore, setForecastLoadingMore] = useState(false);
   const [forecastLoadMoreError, setForecastLoadMoreError] = useState('');
   const forecastSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -448,16 +449,22 @@ export const Analytics: React.FC = () => {
     setForecast([]);
     setForecastPage(null);
     setForecastMetadata(null);
+    setForecastSummary(null);
     setForecastLoading(true);
     setForecastError('');
     setForecastLoadMoreError('');
     forecastLoadingMoreRef.current = false;
     setForecastLoadingMore(false);
-    getDemandForecastPage({ historyMonths: 12, limit: 25 })
+    getDemandForecastPage({ historyMonths: 12, limit: 25, includeInsufficientHistory: true })
       .then((result) => {
         if (requestId !== forecastRequestRef.current) return;
         setForecast(result.products);
         setForecastPage(result.page);
+        setForecastSummary({
+          productCount: result.summary.productCount,
+          availableForecasts: result.summary.availableForecasts,
+          insufficientHistory: result.summary.insufficientHistory,
+        });
         setForecastMetadata({
           method: result.method,
           alpha: result.alpha,
@@ -485,7 +492,7 @@ export const Analytics: React.FC = () => {
     setForecastLoadingMore(true);
     setForecastLoadMoreError('');
     try {
-      const result = await getDemandForecastPage({ historyMonths: 12, limit: 25, cursor: forecastPage.nextCursor });
+      const result = await getDemandForecastPage({ historyMonths: 12, limit: 25, cursor: forecastPage.nextCursor, includeInsufficientHistory: true });
       if (requestId !== forecastRequestRef.current) return;
       setForecast((current) => [...current, ...result.products]);
       setForecastPage(result.page);
@@ -853,10 +860,10 @@ export const Analytics: React.FC = () => {
             </div>
             {forecastLoading ? <p className="p-8 text-center text-sm text-slate-500">Preparing demand estimates…</p>
               : forecastError ? <div role="alert" className="p-8 text-center text-sm text-rose-700"><p>We could not load the demand estimates. Please try again.</p><button type="button" onClick={() => setForecastRefreshKey((current) => current + 1)} className="mt-3 font-semibold text-indigo-600 hover:text-indigo-800">Retry</button></div>
-                : availableForecastRows.length === 0 ? <p className="p-6 text-center text-sm text-slate-600">No products have enough sales history for an estimate yet. We need recorded sales in at least three months.</p>
-                  : <div ref={forecastScrollerRef} onScroll={handleForecastScroll} className="max-h-96 overflow-auto"><div className="overflow-x-auto"><table className="w-full min-w-[680px]"><thead className="sticky top-0 z-10 bg-violet-50/95 shadow-sm"><tr><th className="px-4 py-3 text-left text-xs font-bold uppercase text-violet-700">Product</th><th title="Next-month demand estimate based on recent completed orders." className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Demand estimate</th><th title="Number of recent months with recorded sales." className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Months with sales</th><th className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Forecast graph</th></tr></thead><tbody className="divide-y divide-slate-100">{availableForecastRows.map(item => <tr key={item.productId}><td className="px-4 py-3"><p className="text-sm font-semibold text-slate-800">{item.name}</p><p className="text-xs text-slate-500">Code: {item.sku} · {item.category}</p></td><td className="px-4 py-3 text-right text-sm font-semibold text-slate-700">{formatPlanQuantity(item.forecastQuantity!, item.unit)}</td><td className="px-4 py-3 text-right text-sm text-slate-500">{item.positiveMonths} months</td><td className="px-4 py-3 text-right"><button type="button" aria-label={`View forecast graph for ${item.name}`} onClick={() => setForecastGraphProductId(item.productId)} className="rounded-lg border border-violet-200 px-3 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50 focus:outline-none focus:ring-2 focus:ring-violet-500">View graph</button></td></tr>)}</tbody></table></div>{forecastPage?.hasMore && <div ref={forecastSentinelRef} role="status" className="py-3 text-center text-xs text-slate-400">More estimate rows are available below.</div>}</div>}
+                : forecast.length === 0 ? <p className="p-6 text-center text-sm text-slate-600">No products are available in the demand forecast yet.</p>
+                  : <div ref={forecastScrollerRef} onScroll={handleForecastScroll} className="max-h-96 overflow-auto"><div className="overflow-x-auto"><table className="w-full min-w-[980px]"><thead className="sticky top-0 z-10 bg-violet-50/95 shadow-sm"><tr><th className="px-4 py-3 text-left text-xs font-bold uppercase text-violet-700">Product</th><th className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Stock / reorder point</th><th title="Next-month demand estimate based on recent completed orders." className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Demand estimate</th><th title="Number of recent months with recorded sales." className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Months with sales</th><th className="px-4 py-3 text-right text-xs font-bold uppercase text-violet-700">Forecast graph</th></tr></thead><tbody className="divide-y divide-slate-100">{forecast.map(item => <tr key={item.productId}><td className="px-4 py-3"><p className="text-sm font-semibold text-slate-800">{item.name}</p><p className="text-xs text-slate-500">Code: {item.sku} · {item.category}</p></td><td className="px-4 py-3 text-right text-sm"><p>Current: {formatPlanQuantity(item.currentStock, item.unit)}</p><p className="text-xs text-slate-500">Restock level: {formatPlanQuantity(item.reorderPoint, item.unit)}</p>{item.currentStock <= item.reorderPoint ? <span className="mt-1 inline-flex rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">Low stock</span> : <span className="mt-1 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">Above restock level</span>}</td><td className="px-4 py-3 text-right text-sm font-semibold text-slate-700">{item.forecastQuantity === null ? <span className="text-slate-500"><span className="block">No estimate yet</span><span className="mt-1 block text-xs font-normal">Needs {forecastMetadata?.minimumPositiveMonths ?? 3} months with sales</span></span> : formatPlanQuantity(item.forecastQuantity, item.unit)}</td><td className="px-4 py-3 text-right text-sm text-slate-500">{item.positiveMonths} months</td><td className="px-4 py-3 text-right">{item.forecastQuantity === null ? <span className="text-xs text-slate-400">Unavailable</span> : <button type="button" aria-label={`View forecast graph for ${item.name}`} onClick={() => setForecastGraphProductId(item.productId)} className="rounded-lg border border-violet-200 px-3 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50 focus:outline-none focus:ring-2 focus:ring-violet-500">View graph</button>}</td></tr>)}</tbody></table></div>{forecastPage?.hasMore && <div ref={forecastSentinelRef} role="status" className="py-3 text-center text-xs text-slate-400">More estimate rows are available below.</div>}</div>}
           </div>
-          {forecastPage && <p className="text-xs text-slate-500 mt-2">Showing {availableForecastRows.length} of {forecastPage.totalCount} products with sufficient history.</p>}
+          {forecastPage && <p className="text-xs text-slate-500 mt-2">Showing {forecast.length} of {forecastSummary?.productCount ?? forecastPage.totalCount} products; {forecastSummary?.availableForecasts ?? availableForecastRows.length} have estimates and {forecastSummary?.insufficientHistory ?? 0} need more history.</p>}
           {forecastPage?.hasMore && typeof IntersectionObserver === 'undefined' && <div className="flex justify-center py-3"><button type="button" onClick={() => void loadMoreForecast()} disabled={forecastLoadingMore} className="rounded-lg border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50">{forecastLoadingMore ? 'Loading…' : 'Load estimates'}</button></div>}
           {forecastLoadingMore && <div role="status" className="py-3 text-center text-xs text-slate-400">Loading more forecast rows…</div>}
           {forecastLoadMoreError && (

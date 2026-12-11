@@ -9,6 +9,7 @@ function csvCell(value: unknown): string {
 }
 
 function titleFor(report: ReportDto): string {
+  if (report.report === 'spending') return 'Estimated Annual Procurement Spending';
   return report.report.split('_').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 }
 
@@ -18,6 +19,8 @@ export function exportReportCsv(report: ReportDto): Buffer {
     ['Report', titleFor(report)].map(csvCell).join(','),
   ];
   if ('year' in report) lines.push(['Year', report.year].map(csvCell).join(','));
+  if ('formula' in report) lines.push(['Formula', report.formula].map(csvCell).join(','));
+  if ('disclaimer' in report) lines.push(['Disclaimer', report.disclaimer].map(csvCell).join(','));
   if ('generatedAt' in report) lines.push(['Generated at', report.generatedAt].map(csvCell).join(','));
   if ('method' in report) lines.push(['Method', report.method].map(csvCell).join(','));
   if ('assumption' in report) lines.push(['Assumption', report.assumption].map(csvCell).join(','));

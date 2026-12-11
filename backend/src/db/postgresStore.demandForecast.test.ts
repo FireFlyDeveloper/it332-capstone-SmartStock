@@ -8,7 +8,7 @@ vi.mock('./client.js', () => ({
 
 import { listDemandForecastPageDb, listDemandForecastMonthlyHistoryDb } from './postgresStore.js';
 
-const forecastRow = (product_id: string, name: string, forecast_quantity: number) => ({
+const forecastRow = (product_id: string, name: string, forecast_quantity: number | null) => ({
   product_id,
   sku: `SKU-${product_id}`,
   name,
@@ -21,12 +21,12 @@ const forecastRow = (product_id: string, name: string, forecast_quantity: number
     { month: '2025-01', quantity: 2 }, { month: '2025-02', quantity: 0 },
     { month: '2025-03', quantity: 4 }, { month: '2025-04', quantity: 1 },
   ],
-  positive_months: 3,
+  positive_months: forecast_quantity === null ? 1 : 3,
   forecast_quantity,
-  status: 'available',
-  stock_coverage_days: 40,
-  recommended_order_quantity: 0,
-  policy_assessment: 'adequate',
+  status: forecast_quantity === null ? 'insufficient_history' : 'available',
+  stock_coverage_days: forecast_quantity === null ? null : 40,
+  recommended_order_quantity: forecast_quantity === null ? null : 0,
+  policy_assessment: forecast_quantity === null ? 'insufficient_history' : 'adequate',
 });
 
 describe('PostgreSQL demand forecast cursor query', () => {
@@ -66,7 +66,7 @@ describe('PostgreSQL demand forecast cursor query', () => {
     expect(sql).toContain('p.unit_price AS price');
     expect(sql).toContain('ORDER BY name COLLATE "C" ASC, product_id COLLATE "C" ASC');
     expect(sql).toContain('LIMIT $5');
-    expect(values).toEqual([now, 4, null, null, 2]);
+    expect(values).toEqual([now, 4, null, null, 2, false]);
   });
 
   it('advances the composite cursor and preserves global summary on the last page', async () => {
@@ -87,7 +87,33 @@ describe('PostgreSQL demand forecast cursor query', () => {
     expect(result?.summary).toEqual({ productCount: 3, availableForecasts: 3, insufficientHistory: 0, belowReorderPoint: 1, recommendedOrderQuantity: 12 });
     expect(result?.page).toEqual({ limit: 1, totalCount: 3, hasMore: false, nextCursor: null });
     const [, values] = database.query.mock.calls[0] as [string, unknown[]];
-    expect(values).toEqual([now, 4, 'Beta', 'p-2', 2]);
+    expect(values).toEqual([now, 4, 'Beta', 'p-2', 2, false]);
+  });
+
+  it('includes insufficient-history products in the cursor page only when requested', async () => {
+    const now = new Date('2025-05-15T12:00:00.000Z');
+    database.query.mockResolvedValue({ rows: [{
+      product_count: 2,
+      available_forecasts: 1,
+      insufficient_history: 1,
+      below_reorder_point: 1,
+      recommended_order_quantity: 0,
+      total_count: 2,
+      page_items: [forecastRow('p-2', 'Beta', null)],
+    }] });
+
+    const result = await listDemandForecastPageDb({
+      now, historyMonths: 4, limit: 1, cursor: { name: 'Alpha', productId: 'p-1' }, includeInsufficientHistory: true,
+    });
+
+    expect(result?.products).toMatchObject([{
+      productId: 'p-2', forecastQuantity: null, status: 'insufficient_history',
+      stockCoverageDays: null, recommendedOrderQuantity: null, policyAssessment: 'insufficient_history',
+    }]);
+    expect(result?.page).toEqual({ limit: 1, totalCount: 2, hasMore: false, nextCursor: null });
+    const [sql, values] = database.query.mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain('($6::boolean OR forecast_quantity IS NOT NULL)');
+    expect(values).toEqual([now, 4, 'Alpha', 'p-1', 2, true]);
   });
 
   it('loads only aggregate monthly sales for one product without exposing order records', async () => {

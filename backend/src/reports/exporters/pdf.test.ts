@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPdfTableSections, exportReportPdf } from './pdf.js';
+import { buildPdfReportNotes, buildPdfTableSections, exportReportPdf } from './pdf.js';
 import type { ReportDto } from '../service.js';
 
 const purchaseReport = {
@@ -8,8 +8,17 @@ const purchaseReport = {
   totals: { groups: 1, transactionCount: 1, totalQuantity: 2, totalCost: 125.5, unpricedReceiptCount: 0, unpricedQuantity: 0 },
   rows: [{
     materialType: 'glass', supplier: 'Supplier A', productId: 'internal-id', productName: 'Clear Glass', sku: 'GLS-1', unit: 'sheet',
-    transactionCount: 1, totalQuantity: 2, totalCost: 125.5, unpricedReceiptCount: 0, unpricedQuantity: 0,
+    transactionCount: 1, totalQuantity: 2, totalCost: 125.5, referenceSellingPrice: 62.75, estimatedReferenceValue: 125.5, unpricedReceiptCount: 0, unpricedQuantity: 0,
   }],
+} satisfies ReportDto;
+
+const spendingReport = {
+  report: 'spending',
+  year: 2026,
+  formula: 'Received quantity × current reference selling price.',
+  disclaimer: 'Estimates only; not actual procurement expenditures.',
+  totals: { groups: 0, estimatedAnnualValueAtReferencePrices: 0, referencePricedReceiptCount: 0, referenceUnpricedReceiptCount: 0, referenceUnpricedQuantity: 0 },
+  rows: [],
 } satisfies ReportDto;
 
 const policyReport = {
@@ -51,6 +60,13 @@ describe('PDF report tables', () => {
     expect(tables[0].rows[0]).toContain('2026-01-01');
     expect(tables[1].rows[0]).toContain('Current');
     expect(tables[1].rows[0]).not.toContain('[object Object]');
+  });
+
+  it('includes the estimate formula and disclaimer in the PDF report narrative', () => {
+    expect(buildPdfReportNotes(spendingReport)).toEqual([
+      'Formula: Received quantity × current reference selling price.',
+      'Disclaimer: Estimates only; not actual procurement expenditures.',
+    ]);
   });
 
   it('generates a valid PDF containing the summary and table sections', async () => {

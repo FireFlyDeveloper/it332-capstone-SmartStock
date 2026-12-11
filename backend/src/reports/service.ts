@@ -8,7 +8,7 @@
 import { listOrders } from '../orders/store.js';
 import { isDbSyncActive } from '../db/syncState.js';
 import { getOrderSummaryReportDb, listPolicyPerformancePageDb } from '../db/postgresStore.js';
-import { getAnnualPurchases, getAnnualPurchasesPage, getSalesTrends, getDemandForecastPage } from '../analytics/service.js';
+import { getAnnualPurchases, getAnnualPurchasesPage, getSalesTrends, getDemandForecastPage, PROCUREMENT_REFERENCE_ESTIMATE_FORMULA, PROCUREMENT_REFERENCE_ESTIMATE_DISCLAIMER } from '../analytics/service.js';
 import { listProducts, readInventoryPolicyHistory, type InventoryPolicyEvent, type Product } from '../inventory/store.js';
 
 function currentUtcYear() {
@@ -142,10 +142,11 @@ export function buildInventoryEvaluationReport() {
 
 export async function buildSpendingReport(year = currentUtcYear()) {
   const purchaseRows = await listAnnualPurchaseGroups(year);
-  const totalSpend = roundTwo(purchaseRows.reduce((sum, row) => sum + row.totalCost, 0));
+  const estimatedAnnualValueAtReferencePrices = roundTwo(purchaseRows.reduce((sum, row) => sum + (row.estimatedReferenceValue ?? 0), 0));
   const byMaterialSupplierAndUnit = new Map<string, {
-    materialType: string; supplier: string; unit: string; totalSpend: number;
-    unpricedReceiptCount: number; unpricedQuantity: number;
+    materialType: string; supplier: string; unit: string; receivedQuantity: number;
+    estimatedValueAtReferencePrices: number; referencePricedReceiptCount: number; referenceUnpricedReceiptCount: number;
+    referencePricedQuantity: number; referenceUnpricedQuantity: number;
   }>();
   for (const purchase of purchaseRows) {
     const key = JSON.stringify([purchase.materialType, purchase.supplier, purchase.unit]);
@@ -153,13 +154,22 @@ export async function buildSpendingReport(year = currentUtcYear()) {
       materialType: purchase.materialType,
       supplier: purchase.supplier,
       unit: purchase.unit,
-      totalSpend: 0,
-      unpricedReceiptCount: 0,
-      unpricedQuantity: 0,
+      receivedQuantity: 0,
+      estimatedValueAtReferencePrices: 0,
+      referencePricedReceiptCount: 0,
+      referenceUnpricedReceiptCount: 0,
+      referencePricedQuantity: 0,
+      referenceUnpricedQuantity: 0,
     };
-    row.totalSpend += purchase.totalCost;
-    row.unpricedReceiptCount += purchase.unpricedReceiptCount;
-    row.unpricedQuantity += purchase.unpricedQuantity;
+    row.receivedQuantity += purchase.totalQuantity;
+    if (purchase.referenceSellingPrice === null) {
+      row.referenceUnpricedReceiptCount += purchase.transactionCount;
+      row.referenceUnpricedQuantity += purchase.totalQuantity;
+    } else {
+      row.estimatedValueAtReferencePrices += purchase.estimatedReferenceValue ?? 0;
+      row.referencePricedReceiptCount += purchase.transactionCount;
+      row.referencePricedQuantity += purchase.totalQuantity;
+    }
     byMaterialSupplierAndUnit.set(key, row);
   }
   const compare = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
@@ -167,17 +177,21 @@ export async function buildSpendingReport(year = currentUtcYear()) {
     .sort((a, b) => compare(a.materialType, b.materialType) || compare(a.supplier, b.supplier) || compare(a.unit, b.unit))
     .map((row) => ({
       ...row,
-      shareOfSpend: totalSpend === 0 ? 0 : roundTwo((row.totalSpend / totalSpend) * 100),
+      estimatedValueAtReferencePrices: roundTwo(row.estimatedValueAtReferencePrices),
+      percentageOfEstimatedValue: estimatedAnnualValueAtReferencePrices === 0 ? 0 : roundTwo((row.estimatedValueAtReferencePrices / estimatedAnnualValueAtReferencePrices) * 100),
     }));
 
   return {
     report: 'spending' as const,
     year,
+    formula: PROCUREMENT_REFERENCE_ESTIMATE_FORMULA,
+    disclaimer: PROCUREMENT_REFERENCE_ESTIMATE_DISCLAIMER,
     totals: {
       groups: rows.length,
-      totalSpend,
-      unpricedReceiptCount: purchaseRows.reduce((sum, row) => sum + row.unpricedReceiptCount, 0),
-      unpricedQuantity: purchaseRows.reduce((sum, row) => sum + row.unpricedQuantity, 0),
+      estimatedAnnualValueAtReferencePrices,
+      referencePricedReceiptCount: purchaseRows.reduce((sum, row) => sum + (row.referenceSellingPrice === null ? 0 : row.transactionCount), 0),
+      referenceUnpricedReceiptCount: purchaseRows.reduce((sum, row) => sum + (row.referenceSellingPrice === null ? row.transactionCount : 0), 0),
+      referenceUnpricedQuantity: purchaseRows.reduce((sum, row) => sum + (row.referenceSellingPrice === null ? row.totalQuantity : 0), 0),
     },
     rows,
   };

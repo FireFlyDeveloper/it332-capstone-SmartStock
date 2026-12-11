@@ -40,6 +40,11 @@ analyticsRoutes.get('/demand-forecast/page', requireRole('admin'), async (c) => 
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
     return c.json({ error: 'limit must be an integer between 1 and 100' }, 400);
   }
+  const rawIncludeInsufficientHistory = c.req.query('includeInsufficientHistory');
+  if (rawIncludeInsufficientHistory !== undefined && rawIncludeInsufficientHistory !== 'true' && rawIncludeInsufficientHistory !== 'false') {
+    return c.json({ error: 'includeInsufficientHistory must be true or false' }, 400);
+  }
+  const includeInsufficientHistory = rawIncludeInsufficientHistory === 'true';
   let cursor: DemandForecastCursor | null = null;
   const rawCursor = c.req.query('cursor');
   if (rawCursor) {
@@ -57,7 +62,7 @@ analyticsRoutes.get('/demand-forecast/page', requireRole('admin'), async (c) => 
       return c.json({ error: 'cursor is invalid' }, 400);
     }
   }
-  const result = await getDemandForecastPage(historyMonths, limit, cursor);
+  const result = await getDemandForecastPage(historyMonths, limit, cursor, undefined, includeInsufficientHistory);
   const nextCursor = result.page.nextCursor
     ? Buffer.from(JSON.stringify(result.page.nextCursor)).toString('base64url')
     : null;

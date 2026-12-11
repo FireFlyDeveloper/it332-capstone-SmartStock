@@ -18,6 +18,8 @@ const group = (material_type: string, supplier: string, product_id: string, tota
   transaction_count: '1',
   total_quantity: '2',
   total_cost: String(total_cost),
+  reference_selling_price: '100',
+  estimated_reference_value: '200',
   unpriced_receipt_count: '0',
   unpriced_quantity: '0',
 });
@@ -32,9 +34,13 @@ describe('PostgreSQL annual purchase cursor query', () => {
     database.query.mockResolvedValue({ rows: [{
       total_count: 4,
       total_spend: '1900.00',
+      total_reference_value: '800.00',
       unpriced_receipt_count: 0,
       unpriced_quantity: '0',
       priced_receipt_count: 4,
+      reference_priced_receipt_count: 4,
+      reference_unpriced_receipt_count: 0,
+      reference_unpriced_quantity: '0',
       page_items: [
         group('aluminum', 'Supplier A', 'alum-1', 300),
         group('glass', 'Supplier A', 'glass-1', 1000),
@@ -46,13 +52,17 @@ describe('PostgreSQL annual purchase cursor query', () => {
 
     expect(result).toEqual({
       groups: [
-        { materialType: 'aluminum', supplier: 'Supplier A', productId: 'alum-1', productName: 'Product alum-1', sku: 'SKU-alum-1', unit: 'sheet', transactionCount: 1, totalQuantity: 2, totalCost: 300, unpricedReceiptCount: 0, unpricedQuantity: 0 },
-        { materialType: 'glass', supplier: 'Supplier A', productId: 'glass-1', productName: 'Product glass-1', sku: 'SKU-glass-1', unit: 'sheet', transactionCount: 1, totalQuantity: 2, totalCost: 1000, unpricedReceiptCount: 0, unpricedQuantity: 0 },
+        { materialType: 'aluminum', supplier: 'Supplier A', productId: 'alum-1', productName: 'Product alum-1', sku: 'SKU-alum-1', unit: 'sheet', transactionCount: 1, totalQuantity: 2, totalCost: 300, referenceSellingPrice: 100, estimatedReferenceValue: 200, unpricedReceiptCount: 0, unpricedQuantity: 0 },
+        { materialType: 'glass', supplier: 'Supplier A', productId: 'glass-1', productName: 'Product glass-1', sku: 'SKU-glass-1', unit: 'sheet', transactionCount: 1, totalQuantity: 2, totalCost: 1000, referenceSellingPrice: 100, estimatedReferenceValue: 200, unpricedReceiptCount: 0, unpricedQuantity: 0 },
       ],
       totalSpend: 1900,
+      totalReferenceValue: 800,
       unpricedReceiptCount: 0,
       unpricedQuantity: 0,
       pricedReceiptCount: 4,
+      referencePricedReceiptCount: 4,
+      referenceUnpricedReceiptCount: 0,
+      referenceUnpricedQuantity: 0,
       page: { limit: 2, totalCount: 4, hasMore: true, nextCursor: { materialType: 'glass', supplier: 'Supplier A', productId: 'glass-1' } },
     });
     const [sql, values] = database.query.mock.calls[0] as [string, unknown[]];

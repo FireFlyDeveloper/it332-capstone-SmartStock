@@ -148,8 +148,9 @@ export interface DemandForecastResponse {
 }
 
 export interface PurchaseAnalyticsResponse {
-  year: number; totalSpend: number; pricedReceiptCount: number; unpricedReceiptCount: number; unpricedQuantity: number;
-  groups: { materialType: string; supplier: string; productId: string; productName: string; sku: string; unit: string; transactionCount: number; totalQuantity: number; totalCost: number; unpricedReceiptCount: number; unpricedQuantity: number }[]
+  year: number; totalSpend: number; totalReferenceValue: number; pricedReceiptCount: number; unpricedReceiptCount: number; unpricedQuantity: number;
+  referencePricedReceiptCount: number; referenceUnpricedReceiptCount: number; referenceUnpricedQuantity: number;
+  groups: { materialType: string; supplier: string; productId: string; productName: string; sku: string; unit: string; transactionCount: number; totalQuantity: number; totalCost: number; referenceSellingPrice: number | null; estimatedReferenceValue: number | null; unpricedReceiptCount: number; unpricedQuantity: number }[]
 }
 
 export interface PolicyPerformancePeriod {
@@ -434,6 +435,8 @@ export function getReportOrdersSummary(options: { fromDate?: string | null; toDa
 }
 
 export interface PurchaseAnalyticsPageResponse extends PurchaseAnalyticsResponse {
+  estimateFormula: string
+  estimateDisclaimer: string
   page: { limit: number; totalCount: number; hasMore: boolean; nextCursor: string | null }
 }
 
@@ -448,6 +451,10 @@ export function getAnalyticsPurchasesPage(options: { year?: number; limit?: numb
 export async function getAnalyticsPurchases(year: number): Promise<PurchaseAnalyticsResponse> {
   const groups = await apiFetch<PurchaseAnalyticsResponse['groups']>(`/analytics/purchases?year=${encodeURIComponent(String(year))}`)
   return { year, groups, totalSpend: groups.reduce((sum, row) => sum + row.totalCost, 0),
+    totalReferenceValue: groups.reduce((sum, row) => sum + (row.estimatedReferenceValue ?? 0), 0),
+    referencePricedReceiptCount: groups.reduce((sum, row) => sum + (row.referenceSellingPrice === null ? 0 : row.transactionCount), 0),
+    referenceUnpricedReceiptCount: groups.reduce((sum, row) => sum + (row.referenceSellingPrice === null ? row.transactionCount : 0), 0),
+    referenceUnpricedQuantity: groups.reduce((sum, row) => sum + (row.referenceSellingPrice === null ? row.totalQuantity : 0), 0),
     unpricedReceiptCount: groups.reduce((sum, row) => sum + row.unpricedReceiptCount, 0),
     unpricedQuantity: groups.reduce((sum, row) => sum + row.unpricedQuantity, 0),
     pricedReceiptCount: groups.reduce((sum, row) => sum + row.transactionCount - row.unpricedReceiptCount, 0) }
@@ -461,10 +468,11 @@ export interface DemandForecastPageResponse extends DemandForecastResponse {
   page: { limit: number; totalCount: number; hasMore: boolean; nextCursor: string | null }
 }
 
-export function getDemandForecastPage(options: { historyMonths?: number; limit?: number; cursor?: string | null } = {}): Promise<DemandForecastPageResponse> {
+export function getDemandForecastPage(options: { historyMonths?: number; limit?: number; cursor?: string | null; includeInsufficientHistory?: boolean } = {}): Promise<DemandForecastPageResponse> {
   const params = new URLSearchParams({ historyMonths: String(options.historyMonths ?? 12) })
   if (options.limit !== undefined) params.set('limit', String(options.limit))
   if (options.cursor) params.set('cursor', options.cursor)
+  if (options.includeInsufficientHistory) params.set('includeInsufficientHistory', 'true')
   return apiFetch<DemandForecastPageResponse>(`/analytics/demand-forecast/page?${params.toString()}`)
 }
 

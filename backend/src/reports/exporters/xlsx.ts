@@ -9,6 +9,7 @@ import ExcelJS from 'exceljs';
 import type { ReportDto } from '../service.js';
 
 function titleFor(report: ReportDto): string {
+  if (report.report === 'spending') return 'Estimated Annual Procurement Spending';
   return report.report
     .split('_')
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -31,6 +32,8 @@ export async function exportReportXlsx(report: ReportDto): Promise<Buffer> {
   worksheet.addRow(['SMARTSTOCK']);
   worksheet.addRow([titleFor(report)]);
   if ('year' in report) worksheet.addRow(['Year', report.year]);
+  if ('formula' in report) worksheet.addRow(['Formula', report.formula]);
+  if ('disclaimer' in report) worksheet.addRow(['Disclaimer', report.disclaimer]);
   if ('method' in report) {
     if (report.report === 'forecast') {
       worksheet.addRow(['Method', report.method]);

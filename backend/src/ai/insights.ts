@@ -5,7 +5,7 @@
  * Last touched: 2026-07-17
  */
 
-import { getAnalyticsOrderSummary, getInsightAnnualMaterialSummary, getInsightInventorySummary, getInsightMovementSummary, projectInsightOrderRankings, getInsightPurchaseSummary, getItemMovementPage, getMonthlyStockMovementByUnit, getDemandForecastPage } from '../analytics/service.js';
+import { getAnalyticsOrderSummary, getInsightAnnualMaterialSummary, getInsightInventorySummary, getInsightMovementSummary, projectInsightOrderRankings, getInsightPurchaseEstimateSummary, getItemMovementPage, getMonthlyStockMovementByUnit, getDemandForecastPage } from '../analytics/service.js';
 import { buildPolicyPerformanceReport } from '../reports/service.js';
 import type { SalesDirection } from './types.js';
 import { getHermesConfig } from './config.js';
@@ -16,7 +16,7 @@ import { INSIGHT_SECTION_KEYS, type AiInsight, type InsightRequestOptions, type 
 const INSIGHT_HISTORY_MONTHS = 12;
 const FORECAST_PAGE_SIZE = 100;
 const MAX_UNIT_GROUPS = 25;
-const INSIGHT_CACHE_VERSION = 2;
+const INSIGHT_CACHE_VERSION = 3;
 const insightCache = new DataAwareCache<AiInsight>(64);
 const TIME_DERIVED_POLICY_FIELDS = new Set([
   'trackedProductDays',
@@ -174,7 +174,7 @@ export async function buildSafeInsightPayload(options: InsightRequestOptions = {
   const annualEnd = now;
   const [salesAnalytics, purchases, selectedMovement, monthly, inventory, classification, forecast, annual, policyReport] = await Promise.all([
     getAnalyticsOrderSummary(options.fromDate, options.toDate),
-    getInsightPurchaseSummary(startAt, endAt),
+    getInsightPurchaseEstimateSummary(startAt, endAt),
     getInsightMovementSummary(startAt, endAt),
     getMonthlyStockMovementByUnit(INSIGHT_HISTORY_MONTHS, now),
     getInsightInventorySummary(),
@@ -211,7 +211,7 @@ export async function buildSafeInsightPayload(options: InsightRequestOptions = {
       averageOrderValue: roundTwo(salesAnalytics.averageOrderValue), grossSales: roundTwo(trendRows.reduce((sum, row) => sum + row.sales, 0)),
       bucketsWithSales: trendRows.filter((row) => row.sales > 0).length, trend: summarizeTrend(trendRows) },
     purchases: { period: { fromDate: options.fromDate ?? null, toDate: options.toDate ?? null },
-      recordedCost: roundTwo(purchases.recordedCost), pricedReceipts: purchases.pricedReceipts, unpricedReceipts: purchases.unpricedReceipts },
+      estimatedValueAtReferencePrices: roundTwo(purchases.estimatedValueAtReferencePrices), referencePricedReceipts: purchases.referencePricedReceipts, referenceUnpricedReceipts: purchases.referenceUnpricedReceipts },
     movement: {
       selectedPeriod: { fromDate: options.fromDate ?? null, toDate: options.toDate ?? null, basis: startAt || endAt ? 'occurredAt_utc' : 'all_time' },
       selectedTotalsByUnit: selectedUnitRows.map((row) => ({ unit: row.unit, inbound: roundTwo(row.inboundQuantity), outbound: roundTwo(row.outboundQuantity), inboundCount: row.inboundCount, outboundCount: row.outboundCount })),
@@ -237,7 +237,7 @@ export async function buildSafeInsightPayload(options: InsightRequestOptions = {
     },
     annualMaterials: {
       year, periodBasis: 'occurredAt_utc_calendar_year_to_date',
-      byCategory: annual.byCategory.map((row) => ({ category: row.category, recordedCost: roundTwo(row.recordedCost), pricedReceipts: row.pricedReceipts, unpricedReceipts: row.unpricedReceipts })),
+      byCategory: annual.byCategory.map((row) => ({ category: row.category, estimatedValueAtReferencePrices: roundTwo(row.estimatedValueAtReferencePrices), referencePricedReceipts: row.referencePricedReceipts, referenceUnpricedReceipts: row.referenceUnpricedReceipts })),
       quantityByCategoryAndUnit: materialUnitGroups.slice(0, MAX_UNIT_GROUPS).map((row) => ({ category: row.category, unit: row.unit, quantity: roundTwo(row.quantity) })),
       omittedUnitGroups: Math.max(0, materialUnitGroups.length - MAX_UNIT_GROUPS),
     },

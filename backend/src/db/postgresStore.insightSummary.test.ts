@@ -6,7 +6,7 @@ vi.mock('./client.js', () => ({
   getPool: () => database.available ? { query: database.query } : null,
 }));
 
-import { listInsightMovementSummaryDb, listInsightPurchaseSummaryDb, listInsightYtdPurchaseSummaryDb, listInsightInventorySummaryDb } from './postgresStore.js';
+import { listInsightMovementSummaryDb, listInsightPurchaseEstimateSummaryDb, listInsightYtdPurchaseEstimateSummaryDb, listInsightInventorySummaryDb } from './postgresStore.js';
 
 describe('PostgreSQL AI insight aggregate queries', () => {
   beforeEach(() => {
@@ -35,31 +35,36 @@ describe('PostgreSQL AI insight aggregate queries', () => {
     expect(values).toEqual([startAt, endAt]);
   });
 
-  it('aggregates recorded and missing inbound costs and permits all-history null bounds', async () => {
-    database.query.mockResolvedValue({ rows: [{ recorded_cost: '125.5', priced_receipts: 2, unpriced_receipts: 1 }] });
+  it('aggregates current-reference-price estimates and permits all-history null bounds', async () => {
+    database.query.mockResolvedValue({ rows: [{ estimated_value_at_reference_prices: '125.5', reference_priced_receipts: 2, reference_unpriced_receipts: 1 }] });
 
-    await expect(listInsightPurchaseSummaryDb()).resolves.toEqual({ recordedCost: 125.5, pricedReceipts: 2, unpricedReceipts: 1 });
+    await expect(listInsightPurchaseEstimateSummaryDb()).resolves.toEqual({ estimatedValueAtReferencePrices: 125.5, referencePricedReceipts: 2, referenceUnpricedReceipts: 1 });
     const [sql, values] = database.query.mock.calls[0] as [string, unknown[]];
-    expect(sql).toContain('SUM(m.quantity * m.unit_cost)');
+    expect(sql).toContain('SUM(m.quantity * p.unit_price)');
+    expect(sql).toContain('p.unit_price IS NOT NULL');
+    expect(sql).not.toContain('m.unit_cost');
     expect(sql).toContain("m.type = 'inbound'");
     expect(sql).toContain('m.occurred_at >= $1');
     expect(sql).toContain('m.occurred_at < $2');
     expect(values).toEqual([null, null]);
   });
 
-  it('aggregates inbound purchase totals by category and category-unit with priced coverage', async () => {
+  it('aggregates inbound reference-price estimates by category and category-unit with coverage', async () => {
     database.query.mockResolvedValue({ rows: [
-      { category: 'glass', unit: 'sheet', transaction_count: 2, total_quantity: '5', total_cost: '20', priced_receipts: 1, unpriced_receipts: 1, priced_quantity: '2', unpriced_quantity: '3' },
+      { category: 'glass', unit: 'sheet', transaction_count: 2, total_quantity: '5', estimated_value_at_reference_prices: '20', reference_priced_receipts: 1, reference_unpriced_receipts: 1, reference_priced_quantity: '2', reference_unpriced_quantity: '3' },
     ] });
     const now = new Date('2026-06-15T12:30:00.000Z');
-    await expect(listInsightYtdPurchaseSummaryDb(2026, now)).resolves.toEqual({
+    await expect(listInsightYtdPurchaseEstimateSummaryDb(2026, now)).resolves.toEqual({
       year: 2026,
-      categories: [{ category: 'glass', transactionCount: 2, totalQuantity: 5, totalCost: 20, pricedReceipts: 1, unpricedReceipts: 1, pricedQuantity: 2, unpricedQuantity: 3 }],
-      categoryUnits: [{ category: 'glass', unit: 'sheet', transactionCount: 2, totalQuantity: 5, totalCost: 20, pricedReceipts: 1, unpricedReceipts: 1, pricedQuantity: 2, unpricedQuantity: 3 }],
+      categories: [{ category: 'glass', transactionCount: 2, totalQuantity: 5, estimatedValueAtReferencePrices: 20, referencePricedReceipts: 1, referenceUnpricedReceipts: 1, referencePricedQuantity: 2, referenceUnpricedQuantity: 3 }],
+      categoryUnits: [{ category: 'glass', unit: 'sheet', transactionCount: 2, totalQuantity: 5, estimatedValueAtReferencePrices: 20, referencePricedReceipts: 1, referenceUnpricedReceipts: 1, referencePricedQuantity: 2, referenceUnpricedQuantity: 3 }],
     });
     const [sql, values] = database.query.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain("m.type = 'inbound'");
     expect(sql).toContain('WITH inbound_materials AS');
+    expect(sql).toContain('p.unit_price AS reference_price');
+    expect(sql).toContain('quantity * reference_price');
+    expect(sql).not.toContain('unit_cost');
     expect(sql).toContain('m.occurred_at >= $1::timestamptz');
     expect(sql).toContain('GROUP BY category, unit');
     expect(sql).not.toContain('supplier');
@@ -87,7 +92,7 @@ describe('PostgreSQL AI insight aggregate queries', () => {
   it('returns null for both summaries if PostgreSQL is not configured', async () => {
     database.available = false;
     await expect(listInsightMovementSummaryDb()).resolves.toBeNull();
-    await expect(listInsightPurchaseSummaryDb()).resolves.toBeNull();
+    await expect(listInsightPurchaseEstimateSummaryDb()).resolves.toBeNull();
     expect(database.query).not.toHaveBeenCalled();
   });
 });

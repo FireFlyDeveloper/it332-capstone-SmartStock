@@ -144,7 +144,7 @@ describe('AI insight generation', () => {
     })).toBeNull();
   });
 
-  it('sends only final aggregate computations with explicit coverage, costs, and units', async () => {
+  it('sends only final aggregate computations with reference-price estimates, coverage, and units', async () => {
     const payload = await buildSafeInsightPayload({ movementFromDate: '2026-02-01', movementToDate: '2026-02-28', threshold: 5 }, TEST_NOW);
     const serialized = JSON.stringify(payload);
 
@@ -164,7 +164,7 @@ describe('AI insight generation', () => {
       targetPeriod: 'next month', productsWithEstimate: 1, totalProducts: 3, productsWithoutEstimate: 2,
       estimatesByUnit: [{ unit: 'sqm', quantity: expect.any(Number) }],
     });
-    expect(payload.purchases).toMatchObject({ recordedCost: 0, pricedReceipts: 0, unpricedReceipts: 1 });
+    expect(payload.purchases).toMatchObject({ estimatedValueAtReferencePrices: 2000, referencePricedReceipts: 1, referenceUnpricedReceipts: 0 });
     expect(payload.monthlySales.byMonth.length).toBeLessThanOrEqual(12);
     expect(payload.monthlySales.byMonth).toEqual([
       { month: '2026-01', orderRecords: 1, grossOrderValue: 200 },
@@ -173,6 +173,8 @@ describe('AI insight generation', () => {
     ]);
     expect(payload.monthlySales.rangeTotals).toMatchObject({ orderRecords: 3, grossOrderValue: 900 });
     expect(payload.annualMaterials.periodBasis).toBe('occurredAt_utc_calendar_year_to_date');
+    expect(payload.annualMaterials.byCategory).toEqual([{ category: 'glass', estimatedValueAtReferencePrices: 2000, referencePricedReceipts: 1, referenceUnpricedReceipts: 0 }]);
+    expect(serialized).not.toMatch(/recordedCost|unitCost/);
     expect(payload.policyPerformance).toMatchObject({
       period: { fromDate: null, toDate: null, basis: 'all_tracked_history' },
       productsWithHistory: 1,
@@ -254,7 +256,7 @@ describe('AI insight generation', () => {
     const selected = await buildSafeInsightPayload({ fromDate: '2026-02-10', toDate: '2026-02-15', threshold: 5 }, TEST_NOW);
     expect(selected.sales.orderCount).toBe(1);
     expect(selected.sales.grossSales).toBe(400);
-    expect(selected.purchases).toMatchObject({ recordedCost: 75, pricedReceipts: 1, unpricedReceipts: 0 });
+    expect(selected.purchases).toMatchObject({ estimatedValueAtReferencePrices: 300, referencePricedReceipts: 1, referenceUnpricedReceipts: 0 });
     expect(selected.movement.selectedTotalsByUnit).toEqual([
       { unit: 'sqm', inbound: 3, outbound: 8, inboundCount: 1, outboundCount: 1 },
     ]);
@@ -313,14 +315,18 @@ describe('AI insight generation', () => {
     expect(requestBody.tools).toEqual([]);
     expect(requestBody.tool_choice).toBe('none');
     expect(requestBody.messages[0].content).toContain('Speak plainly to a shop owner');
+    expect(requestBody.messages[0].content).toContain('Treat every procurement value as an estimate');
+    expect(requestBody.messages[0].content).toContain('not actual procurement expenditure or supplier acquisition cost');
     expect(requestBody.messages[0].content).toContain('interpretations object must contain exactly these keys');
     for (const key of INSIGHT_SECTION_KEYS) expect(requestBody.messages[0].content).toContain(key);
     expect(requestBody.messages[1].content).toContain('aggregate computations only');
     expect(requestBody.messages[1].content).toContain('delivery-date range');
     expect(requestBody.messages[1].content).toContain('occurr');
     expect(requestBody.messages[1].content).toContain('threshold');
+    expect(requestBody.messages[1].content).toContain('Every procurement value in this payload is an estimate');
     for (const key of INSIGHT_SECTION_KEYS) expect(requestBody.messages[1].content).toContain(key);
     const sentPayload = JSON.parse(requestBody.messages[1].content.split('\n').at(-1)!) as SafeInsightPayload;
+    expect(JSON.stringify(sentPayload)).not.toMatch(/recordedCost|unitCost/);
     expect(sentPayload.movement.classification).toMatchObject({ fromDate: '2026-02-01', toDate: '2026-02-28', threshold: 5 });
     expect(sentPayload.policyPerformance.period).toEqual({ fromDate: null, toDate: null, basis: 'all_tracked_history' });
     expect(sentPayload.policyPerformance.comparisonPairs).toBeGreaterThan(0);

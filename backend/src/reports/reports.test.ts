@@ -217,30 +217,37 @@ describe('reports routes', () => {
     expect(await res.json()).toEqual({
       report: 'spending',
       year: 2026,
-      totals: { groups: 3, totalSpend: 1700, unpricedReceiptCount: 0, unpricedQuantity: 0 },
+      formula: 'For each inbound stock receipt in the selected UTC calendar year, multiply received quantity by the product’s current listed selling price; sum those line estimates.',
+      disclaimer: 'Monetary values are estimates based on reference selling prices and do not represent actual procurement expenditures or supplier acquisition costs. The current listed price is applied to past receipts. Receipts without a current reference selling price are excluded from the estimate and reported separately.',
+      totals: { groups: 3, estimatedAnnualValueAtReferencePrices: 1700, referencePricedReceiptCount: 3, referenceUnpricedReceiptCount: 0, referenceUnpricedQuantity: 0 },
       rows: [
-        { materialType: 'aluminum', supplier: 'Supplier A', unit: 'length', totalSpend: 300, shareOfSpend: 17.65, unpricedReceiptCount: 0, unpricedQuantity: 0 },
-        { materialType: 'glass', supplier: 'Supplier A', unit: 'sheet', totalSpend: 1000, shareOfSpend: 58.82, unpricedReceiptCount: 0, unpricedQuantity: 0 },
-        { materialType: 'glass', supplier: 'Supplier B', unit: 'sheet', totalSpend: 400, shareOfSpend: 23.53, unpricedReceiptCount: 0, unpricedQuantity: 0 },
+        { materialType: 'aluminum', supplier: 'Supplier A', unit: 'length', receivedQuantity: 6, estimatedValueAtReferencePrices: 300, referencePricedReceiptCount: 1, referenceUnpricedReceiptCount: 0, referencePricedQuantity: 6, referenceUnpricedQuantity: 0, percentageOfEstimatedValue: 17.65 },
+        { materialType: 'glass', supplier: 'Supplier A', unit: 'sheet', receivedQuantity: 10, estimatedValueAtReferencePrices: 1000, referencePricedReceiptCount: 1, referenceUnpricedReceiptCount: 0, referencePricedQuantity: 10, referenceUnpricedQuantity: 0, percentageOfEstimatedValue: 58.82 },
+        { materialType: 'glass', supplier: 'Supplier B', unit: 'sheet', receivedQuantity: 4, estimatedValueAtReferencePrices: 400, referencePricedReceiptCount: 1, referenceUnpricedReceiptCount: 0, referencePricedQuantity: 4, referenceUnpricedQuantity: 0, percentageOfEstimatedValue: 23.53 },
       ],
     });
   });
 
-  it('keeps spending grouped by material, supplier, and unit when purchases are broken down by product', async () => {
+  it('keeps reference-price estimates grouped by material, supplier, and unit and verifies the manual calculation', async () => {
     const secondGlass = await createProduct({ sku: 'GLS-RP-02', name: 'Second Report Glass', category: 'glass', unit: 'piece', stock: 0, price: 80, threshold: 5 });
     await recordInboundStock(secondGlass.id, { quantity: 2, unitCost: 50, referenceNo: 'PO-RP-004', supplier: 'Supplier A', occurredAt: '2026-02-10T00:00:00.000Z' });
 
     const res = await authedRequest(app, '/reports/spending?year=2026');
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({
-      totals: { groups: 4, totalSpend: 1800, unpricedReceiptCount: 0, unpricedQuantity: 0 },
-      rows: [
-        { materialType: 'aluminum', supplier: 'Supplier A', unit: 'length', totalSpend: 300, shareOfSpend: 16.67 },
-        { materialType: 'glass', supplier: 'Supplier A', unit: 'piece', totalSpend: 100, shareOfSpend: 5.56 },
-        { materialType: 'glass', supplier: 'Supplier A', unit: 'sheet', totalSpend: 1000, shareOfSpend: 55.56 },
-        { materialType: 'glass', supplier: 'Supplier B', unit: 'sheet', totalSpend: 400, shareOfSpend: 22.22 },
-      ],
-    });
+    const estimate = await res.json() as { totals: { groups: number; estimatedAnnualValueAtReferencePrices: number }; rows: Array<Record<string, unknown>> };
+    // Manual: (6×50) + (10×100) + (4×100) + (2×80) = 1,860; receipt unitCost totals 1,800.
+    expect(estimate.totals.estimatedAnnualValueAtReferencePrices).toBe(6 * 50 + 10 * 100 + 4 * 100 + 2 * 80);
+    expect(estimate.totals.estimatedAnnualValueAtReferencePrices).not.toBe(1800);
+    expect(estimate.totals.groups).toBe(4);
+    expect(estimate.rows).toEqual([
+      expect.objectContaining({ materialType: 'aluminum', supplier: 'Supplier A', unit: 'length', receivedQuantity: 6, estimatedValueAtReferencePrices: 300, percentageOfEstimatedValue: 16.13 }),
+      expect.objectContaining({ materialType: 'glass', supplier: 'Supplier A', unit: 'piece', receivedQuantity: 2, estimatedValueAtReferencePrices: 160, percentageOfEstimatedValue: 8.6 }),
+      expect.objectContaining({ materialType: 'glass', supplier: 'Supplier A', unit: 'sheet', receivedQuantity: 10, estimatedValueAtReferencePrices: 1000, percentageOfEstimatedValue: 53.76 }),
+      expect.objectContaining({ materialType: 'glass', supplier: 'Supplier B', unit: 'sheet', receivedQuantity: 4, estimatedValueAtReferencePrices: 400, percentageOfEstimatedValue: 21.51 }),
+    ]);
+
+    const recorded = await authedRequest(app, '/reports/purchases/annual?year=2026');
+    expect((await recorded.json() as { totals: { totalCost: number } }).totals.totalCost).toBe(1800);
   });
 
   it('builds the forecast export from the report service and exposes its evidence coverage', async () => {
@@ -283,9 +290,15 @@ describe('reports routes', () => {
       const worksheet = workbook.worksheets[0];
       const yearRow = worksheet.getRows(1, worksheet.rowCount)?.find((row) => row.getCell(1).value === 'Year');
       expect(yearRow?.getCell(2).value).toBe(2025);
-      const totalLabel = type === 'spending' ? 'totalSpend' : 'totalCost';
+      const totalLabel = type === 'spending' ? 'estimatedAnnualValueAtReferencePrices' : 'totalCost';
       const totalRow = worksheet.getRows(1, worksheet.rowCount)?.find((row) => row.getCell(1).value === totalLabel);
-      expect(totalRow?.getCell(2).value).toBe(50);
+      expect(totalRow?.getCell(2).value).toBe(type === 'spending' ? 20 : 50);
+      if (type === 'spending') {
+        const formulaRow = worksheet.getRows(1, worksheet.rowCount)?.find((row) => row.getCell(1).value === 'Formula');
+        const disclaimerRow = worksheet.getRows(1, worksheet.rowCount)?.find((row) => row.getCell(1).value === 'Disclaimer');
+        expect(formulaRow?.getCell(2).value).toContain('received quantity');
+        expect(disclaimerRow?.getCell(2).value).toContain('do not represent actual procurement expenditures');
+      }
     }
 
     const invalidYear = await authedRequest(app, '/reports/export?type=spending&year=bad&format=pdf', ADMIN);

@@ -311,9 +311,9 @@ describe('analytics pure functions', () => {
     ];
 
     expect(buildAnnualPurchaseSummary(movements, products, 2026)).toEqual([
-      { materialType: 'aluminum', supplier: 'Supplier A', productId: 'alum-1', productName: 'Aluminum', sku: 'A-1', unit: 'length', transactionCount: 1, totalQuantity: 6, totalCost: 300, unpricedReceiptCount: 0, unpricedQuantity: 0 },
-      { materialType: 'glass', supplier: 'Supplier A', productId: 'glass-1', productName: 'Glass', sku: 'G-1', unit: 'sheet', transactionCount: 1, totalQuantity: 10, totalCost: 1000, unpricedReceiptCount: 0, unpricedQuantity: 0 },
-      { materialType: 'glass', supplier: 'Supplier B', productId: 'glass-1', productName: 'Glass', sku: 'G-1', unit: 'sheet', transactionCount: 1, totalQuantity: 4, totalCost: 400, unpricedReceiptCount: 0, unpricedQuantity: 0 },
+      { materialType: 'aluminum', supplier: 'Supplier A', productId: 'alum-1', productName: 'Aluminum', sku: 'A-1', unit: 'length', transactionCount: 1, totalQuantity: 6, totalCost: 300, referenceSellingPrice: 50, estimatedReferenceValue: 300, unpricedReceiptCount: 0, unpricedQuantity: 0 },
+      { materialType: 'glass', supplier: 'Supplier A', productId: 'glass-1', productName: 'Glass', sku: 'G-1', unit: 'sheet', transactionCount: 1, totalQuantity: 10, totalCost: 1000, referenceSellingPrice: 100, estimatedReferenceValue: 1000, unpricedReceiptCount: 0, unpricedQuantity: 0 },
+      { materialType: 'glass', supplier: 'Supplier B', productId: 'glass-1', productName: 'Glass', sku: 'G-1', unit: 'sheet', transactionCount: 1, totalQuantity: 4, totalCost: 400, referenceSellingPrice: 100, estimatedReferenceValue: 400, unpricedReceiptCount: 0, unpricedQuantity: 0 },
     ]);
   });
 
@@ -321,6 +321,11 @@ describe('analytics pure functions', () => {
     const products = [{ id: 'p', name: 'Item', category: 'glass' as const, unit: 'sheet', stock: 0, price: 999, threshold: 1, status: 'active' as const, sku: 'P' }];
     const rows = buildAnnualPurchaseSummary([{ id: 'u', productId: 'p', type: 'inbound', quantity: 3, referenceNo: 'PO-U', supplier: 'S', occurredAt: '2026-01-01T00:00:00.000Z', createdBy: 'test' }], products, 2026);
     expect(rows[0]).toMatchObject({ productId: 'p', productName: 'Item', sku: 'P', unit: 'sheet', totalCost: 0, unpricedReceiptCount: 1, unpricedQuantity: 3 });
+  });
+
+  it('keeps reference-price estimates unavailable when a receipt has no matching current product', () => {
+    const rows = buildAnnualPurchaseSummary([{ id: 'unmatched', productId: 'missing', type: 'inbound', quantity: 3, referenceNo: 'PO-MISSING', occurredAt: '2026-01-01T00:00:00.000Z', createdBy: 'test' }], [], 2026);
+    expect(rows[0]).toMatchObject({ referenceSellingPrice: null, estimatedReferenceValue: null, totalQuantity: 3 });
   });
 
   it('keeps product-level purchase groups distinct across pages for the same material and supplier', () => {
@@ -521,6 +526,10 @@ describe('analytics pure functions', () => {
     const second = paginateDemandForecast(withAvailableRows, 1, first.page.nextCursor);
     expect(second.products.map((product) => product.productId)).toEqual(['P2']);
     expect(second.page).toMatchObject({ totalCount: 2, hasMore: false, nextCursor: null });
+    const includingInsufficient = paginateDemandForecast(withAvailableRows, 3, null, true);
+    expect(includingInsufficient.products.map((product) => product.productId)).toEqual(['P1', 'P2', 'P3']);
+    expect(includingInsufficient.products[2]).toMatchObject({ forecastQuantity: null, status: 'insufficient_history' });
+    expect(includingInsufficient.page).toMatchObject({ totalCount: 3, hasMore: false, nextCursor: null });
     expect(() => paginateDemandForecast(withAvailableRows, 0)).toThrow('limit must be an integer between 1 and 100');
   });
 
@@ -674,9 +683,9 @@ describe('analytics routes', () => {
     });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject([
-      { materialType: 'aluminum', supplier: 'Supplier A', productName: 'Analytics Aluminum', sku: 'ALU-AN-01', unit: 'length', transactionCount: 1, totalQuantity: 6, totalCost: 300, unpricedReceiptCount: 0, unpricedQuantity: 0 },
-      { materialType: 'glass', supplier: 'Supplier A', productName: 'Analytics Glass', sku: 'GLS-AN-01', unit: 'sheet', transactionCount: 1, totalQuantity: 10, totalCost: 1000, unpricedReceiptCount: 0, unpricedQuantity: 0 },
-      { materialType: 'glass', supplier: 'Supplier B', productName: 'Analytics Glass', sku: 'GLS-AN-01', unit: 'sheet', transactionCount: 1, totalQuantity: 4, totalCost: 400, unpricedReceiptCount: 0, unpricedQuantity: 0 },
+      { materialType: 'aluminum', supplier: 'Supplier A', productName: 'Analytics Aluminum', sku: 'ALU-AN-01', unit: 'length', transactionCount: 1, totalQuantity: 6, totalCost: 300, referenceSellingPrice: 50, estimatedReferenceValue: 300, unpricedReceiptCount: 0, unpricedQuantity: 0 },
+      { materialType: 'glass', supplier: 'Supplier A', productName: 'Analytics Glass', sku: 'GLS-AN-01', unit: 'sheet', transactionCount: 1, totalQuantity: 10, totalCost: 1000, referenceSellingPrice: 100, estimatedReferenceValue: 1000, unpricedReceiptCount: 0, unpricedQuantity: 0 },
+      { materialType: 'glass', supplier: 'Supplier B', productName: 'Analytics Glass', sku: 'GLS-AN-01', unit: 'sheet', transactionCount: 1, totalQuantity: 4, totalCost: 400, referenceSellingPrice: 100, estimatedReferenceValue: 400, unpricedReceiptCount: 0, unpricedQuantity: 0 },
     ]);
   });
 
@@ -684,8 +693,10 @@ describe('analytics routes', () => {
     const token = await login(app, ADMIN);
     const first = await app.request('/analytics/purchases/page?year=2026&limit=2', { headers: { authorization: 'Bearer ' + token } });
     expect(first.status).toBe(200);
-    const firstPage = await first.json() as { year: number; groups: Array<{ materialType: string; supplier: string }>; totalSpend: number; pricedReceiptCount: number; page: { limit: number; totalCount: number; hasMore: boolean; nextCursor: string | null } };
-    expect(firstPage).toMatchObject({ year: 2026, totalSpend: 1700, pricedReceiptCount: 3 });
+    const firstPage = await first.json() as { year: number; groups: Array<{ materialType: string; supplier: string }>; totalSpend: number; totalReferenceValue: number; pricedReceiptCount: number; referencePricedReceiptCount: number; referenceUnpricedReceiptCount: number; estimateFormula: string; estimateDisclaimer: string; page: { limit: number; totalCount: number; hasMore: boolean; nextCursor: string | null } };
+    expect(firstPage).toMatchObject({ year: 2026, totalSpend: 1700, totalReferenceValue: 1700, pricedReceiptCount: 3, referencePricedReceiptCount: 3, referenceUnpricedReceiptCount: 0 });
+    expect(firstPage.estimateFormula).toContain('received quantity');
+    expect(firstPage.estimateDisclaimer).toContain('do not represent actual procurement expenditures');
     expect(firstPage.page).toMatchObject({ limit: 2, totalCount: 3, hasMore: true });
     expect(firstPage.groups.map(({ materialType, supplier }) => [materialType, supplier])).toEqual([
       ['aluminum', 'Supplier A'], ['glass', 'Supplier A'],
@@ -790,7 +801,10 @@ describe('analytics routes', () => {
     const token = await login(app, ADMIN);
     const res = await app.request('/analytics/demand-forecast?historyMonths=3', { headers: { authorization: 'Bearer ' + token } });
     expect(res.status).toBe(200);
-    const body = await res.json() as { method: string; historyMonths: number; products: Array<{ history: unknown[]; status: string }> };
+    const body = await res.json() as {
+      method: string; historyMonths: number; products: Array<{ productId: string; history: unknown[]; status: string; forecastQuantity: number | null }>;
+      summary: { productCount: number; availableForecasts: number; insufficientHistory: number };
+    };
     expect(body).toMatchObject({ method: 'simple_exponential_smoothing', alpha: 0.3, horizonMonths: 1, minimumPositiveMonths: 3, historyMonths: 3 });
     expect(body.products.every((product) => product.history.length === 3)).toBe(true);
 
@@ -799,6 +813,22 @@ describe('analytics routes', () => {
     const pagedBody = await paged.json() as { products: Array<{ forecastQuantity: number | null }>; page: { limit: number; totalCount: number; hasMore: boolean; nextCursor: string | null } };
     expect(pagedBody.page.limit).toBe(1);
     expect(pagedBody.products.every((product) => product.forecastQuantity !== null)).toBe(true);
+
+    const allProductsPage = await app.request('/analytics/demand-forecast/page?historyMonths=3&limit=100&includeInsufficientHistory=true', { headers: { authorization: 'Bearer ' + token } });
+    expect(allProductsPage.status).toBe(200);
+    const allProductsBody = await allProductsPage.json() as {
+      products: Array<{ productId: string; forecastQuantity: number | null; status: string; history: unknown[] }>;
+      summary: { productCount: number; availableForecasts: number; insufficientHistory: number };
+      page: { totalCount: number; hasMore: boolean };
+    };
+    expect(allProductsBody.page.totalCount).toBe(body.summary.productCount);
+    expect(allProductsBody.summary).toMatchObject({
+      availableForecasts: body.summary.availableForecasts,
+      insufficientHistory: body.summary.insufficientHistory,
+    });
+    expect(allProductsBody.products.every((product) => product.history.length === 3)).toBe(true);
+    expect(allProductsBody.products.some((product) => product.forecastQuantity === null)).toBe(body.summary.insufficientHistory > 0);
+    expect((await app.request('/analytics/demand-forecast/page?includeInsufficientHistory=maybe', { headers: { authorization: 'Bearer ' + token } })).status).toBe(400);
     expect((await app.request('/analytics/demand-forecast/page?limit=0', { headers: { authorization: 'Bearer ' + token } })).status).toBe(400);
     expect((await app.request('/analytics/demand-forecast/page?cursor=not-a-cursor', { headers: { authorization: 'Bearer ' + token } })).status).toBe(400);
     expect((await app.request('/analytics/demand-forecast?historyMonths=61', { headers: { authorization: 'Bearer ' + token } })).status).toBe(400);

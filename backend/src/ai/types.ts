@@ -50,9 +50,9 @@ export interface SafeSalesSummary {
 
 export interface SafePurchaseSummary {
   period: { fromDate: string | null; toDate: string | null };
-  recordedCost: number;
-  pricedReceipts: number;
-  unpricedReceipts: number;
+  estimatedValueAtReferencePrices: number;
+  referencePricedReceipts: number;
+  referenceUnpricedReceipts: number;
 }
 
 export interface SafeMovementSummary {
@@ -79,7 +79,7 @@ export interface SafeMonthlySales {
 
 export interface SafeAnnualMaterials {
   year: number; periodBasis: 'occurredAt_utc_calendar_year_to_date';
-  byCategory: Array<{ category: string; recordedCost: number; pricedReceipts: number; unpricedReceipts: number }>;
+  byCategory: Array<{ category: string; estimatedValueAtReferencePrices: number; referencePricedReceipts: number; referenceUnpricedReceipts: number }>;
   quantityByCategoryAndUnit: Array<{ category: string; unit: string; quantity: number }>;
   omittedUnitGroups: number;
 }

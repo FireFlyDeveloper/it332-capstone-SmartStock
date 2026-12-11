@@ -11,11 +11,19 @@ function sectionPosition(source: string, heading: string): number {
 describe('Reports and Daily Sales information architecture', () => {
   it('keeps report-range status summaries beside the report headline totals', () => {
     expect(sectionPosition(reports, 'Report Status Breakdowns')).toBeLessThan(
-      sectionPosition(reports, 'Annual procurement spending'),
+      sectionPosition(reports, 'Estimated Annual Procurement Spending'),
     );
     expect(reports).toContain('Orders in the selected delivery-date range');
     expect(reports).toContain('Order Status Breakdown');
     expect(reports).toContain('Payment Status Breakdown');
+  });
+
+  it('labels the annual procurement estimate and renders the API formula and disclaimer', () => {
+    expect(reports).toContain('Estimated Annual Procurement Spending');
+    expect(reports).toContain('purchaseData.estimateFormula');
+    expect(reports).toContain('purchaseData.estimateDisclaimer');
+    expect(reports).toContain('row.referenceSellingPrice');
+    expect(reports).toContain('row.estimatedReferenceValue');
   });
 
   it('keeps Daily Sales breakdowns scoped to the selected UTC creation date', () => {

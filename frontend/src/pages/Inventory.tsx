@@ -484,7 +484,7 @@ export const Inventory: React.FC = () => {
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Product Name</th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Category</th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Stock</th>
-                  {isAdmin && <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Supplier Cost</th>}
+                  {isAdmin && <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Reference Cost</th>}
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Selling Price</th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Status</th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Actions</th>
@@ -519,7 +519,7 @@ export const Inventory: React.FC = () => {
                           }`} />
                         </div>
                       </td>
-                      {isAdmin && <td className="px-6 py-4 font-medium text-gray-700">{formatCurrency(product.costPrice ?? 0)}</td>}
+                      {isAdmin && <td className="px-6 py-4 font-medium text-gray-700">{product.costPrice === undefined || product.costPrice === null ? '—' : formatCurrency(product.costPrice)}</td>}
                       <td className="px-6 py-4 font-medium text-gray-900">{formatCurrency(product.price)}</td>
                       <td className="px-6 py-4">
                         <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(product.status)}`}>
@@ -700,7 +700,7 @@ export const Inventory: React.FC = () => {
                   </div>
                   
                   {isAdmin && <div>
-                    <label className="label">Supplier / Original Price (₱)</label>
+                    <label className="label">Reference Cost (₱)</label>
                     <input
                       type="number"
                       name="costPrice"
