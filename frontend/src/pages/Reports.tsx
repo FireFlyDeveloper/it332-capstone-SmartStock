@@ -17,7 +17,7 @@ import {
 import { formatCurrency, formatDate } from '../utils/helpers';
 import { getDateRangeForPreset, type DateRangePreset, type QuickDateRangePreset } from '../utils/dateRange';
 import { toast } from 'sonner';
-import { getProductsPage, apiFetchBlob, getAnalyticsPurchasesPage, getDemandForecastPage, getPolicyPerformancePage, getReportOrdersSummary, type ProductsPageResponse, type ApiError, type ReportOrdersSummary, type PurchaseAnalyticsPageResponse, type DemandForecastPageResponse, type DemandForecastProduct, type PolicyPerformancePageResponse } from '../api';
+import { getProductsPage, apiFetchBlob, getAnalyticsPurchasesPage, getDemandForecastPage, getPolicyPerformancePage, getReportOrdersSummary, type ProductsPageResponse, type ApiError, type ReportOrdersSummary, type DemandForecastPageResponse, type DemandForecastProduct, type PolicyPerformancePageResponse } from '../api';
 import { compareObservedPolicyPeriods } from '../utils/policyPeriodComparison';
 import { buildReportDocumentHtml, printReportDocument } from '../utils/reportDocument';
 import { useAuth } from '../components/AuthContext';
@@ -114,14 +114,6 @@ export const Reports: React.FC = () => {
   const [purchaseYear, setPurchaseYear] = useState(String(new Date().getFullYear()));
   const numericPurchaseYear = /^\d{4}$/.test(purchaseYear) ? Number(purchaseYear) : null;
   const purchaseYearIsValid = numericPurchaseYear !== null && numericPurchaseYear >= 2000 && numericPurchaseYear <= 2100;
-  const [purchaseData, setPurchaseData] = useState<PurchaseAnalyticsPageResponse | null>(null);
-  const [purchaseLoading, setPurchaseLoading] = useState(true);
-  const [purchaseError, setPurchaseError] = useState('');
-  const [purchaseLoadingMore, setPurchaseLoadingMore] = useState(false);
-  const [purchaseLoadMoreError, setPurchaseLoadMoreError] = useState('');
-  const purchaseSentinelRef = useRef<HTMLDivElement | null>(null);
-  const purchaseRequestRef = useRef(0);
-  const purchaseLoadingMoreRef = useRef(false);
   const [policyRows, setPolicyRows] = useState<DemandForecastProduct[]>([]);
   const [policyPage, setPolicyPage] = useState<DemandForecastPageResponse['page'] | null>(null);
   const [policyLoading, setPolicyLoading] = useState(true);
@@ -149,7 +141,6 @@ export const Reports: React.FC = () => {
   const [inventorySummaryRetry, setInventorySummaryRetry] = useState(0);
   const inventorySummaryRequestRef = useRef(0);
   const [printPreparing, setPrintPreparing] = useState(false);
-  const purchaseScrollerRef = useRef<HTMLDivElement | null>(null);
   const policyScrollerRef = useRef<HTMLDivElement | null>(null);
   const observedPolicyScrollerRef = useRef<HTMLDivElement | null>(null);
 
@@ -187,62 +178,6 @@ export const Reports: React.FC = () => {
     return () => { active = false; };
   }, [fromDate, toDate, orderSummaryRetry]);
 
-  useEffect(() => {
-    const requestId = ++purchaseRequestRef.current;
-    setPurchaseData(null);
-    setPurchaseLoadMoreError('');
-    purchaseLoadingMoreRef.current = false;
-    setPurchaseLoadingMore(false);
-    if (!purchaseYearIsValid || numericPurchaseYear === null) {
-      setPurchaseLoading(false);
-      setPurchaseError('Enter a year between 2000 and 2100.');
-      return () => {
-        if (requestId === purchaseRequestRef.current) purchaseRequestRef.current += 1;
-      };
-    }
-    setPurchaseLoading(true);
-    setPurchaseError('');
-    getAnalyticsPurchasesPage({ year: numericPurchaseYear, limit: 25 }).then(data => {
-      if (requestId === purchaseRequestRef.current) setPurchaseData(data);
-    }).catch(error => {
-      if (requestId === purchaseRequestRef.current) setPurchaseError(error instanceof Error ? error.message : 'Could not load annual spending.');
-    }).finally(() => {
-      if (requestId === purchaseRequestRef.current) setPurchaseLoading(false);
-    });
-    return () => {
-      if (requestId === purchaseRequestRef.current) purchaseRequestRef.current += 1;
-    };
-  }, [purchaseYear, numericPurchaseYear, purchaseYearIsValid]);
-
-  const loadMorePurchaseGroups = useCallback(async () => {
-    if (!purchaseYearIsValid || numericPurchaseYear === null || !purchaseData?.page.hasMore || !purchaseData.page.nextCursor || purchaseLoading || purchaseLoadingMoreRef.current) return;
-    const requestId = purchaseRequestRef.current;
-    purchaseLoadingMoreRef.current = true;
-    setPurchaseLoadingMore(true);
-    setPurchaseLoadMoreError('');
-    try {
-      const response = await getAnalyticsPurchasesPage({ year: numericPurchaseYear, limit: 25, cursor: purchaseData.page.nextCursor });
-      if (requestId !== purchaseRequestRef.current) return;
-      setPurchaseData(current => current ? { ...current, groups: [...current.groups, ...response.groups], page: response.page } : response);
-    } catch (error) {
-      if (requestId === purchaseRequestRef.current) setPurchaseLoadMoreError(error instanceof Error ? error.message : 'Could not load more purchase groups.');
-    } finally {
-      if (requestId === purchaseRequestRef.current) {
-        purchaseLoadingMoreRef.current = false;
-        setPurchaseLoadingMore(false);
-      }
-    }
-  }, [purchaseData, purchaseLoading, numericPurchaseYear, purchaseYearIsValid]);
-
-  useEffect(() => {
-    const sentinel = purchaseSentinelRef.current;
-    if (!sentinel || !purchaseData?.page.hasMore || purchaseLoading || purchaseLoadingMore || purchaseLoadMoreError || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) void loadMorePurchaseGroups();
-    }, { root: purchaseScrollerRef.current, rootMargin: '160px' });
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [purchaseData?.page.hasMore, purchaseLoading, purchaseLoadingMore, purchaseLoadMoreError, loadMorePurchaseGroups]);
   useEffect(() => {
     const requestId = ++policyRequestRef.current;
     setPolicyRows([]);
@@ -396,23 +331,28 @@ export const Reports: React.FC = () => {
     : 'No date range selected';
 
   const handlePrint = async () => {
-    if (purchaseLoading || purchaseLoadingMore || policyLoading || policyLoadingMore || observedPolicyLoading || observedPolicyLoadingMore || orderSummaryLoading || inventorySummaryLoading) {
+    if (policyLoading || policyLoadingMore || observedPolicyLoading || observedPolicyLoadingMore || orderSummaryLoading || inventorySummaryLoading) {
       toast.info('Wait for the report sections to finish loading before printing.');
       return;
     }
-    const loadErrors = [purchaseError, purchaseLoadMoreError, policyError, policyLoadMoreError, observedPolicyError, observedPolicyLoadMoreError, orderSummaryError, inventorySummaryError].filter(Boolean);
+    const loadErrors = [policyError, policyLoadMoreError, observedPolicyError, observedPolicyLoadMoreError, orderSummaryError, inventorySummaryError].filter(Boolean);
     if (loadErrors.length) {
       toast.error('Resolve the report loading errors before printing, so the statement is complete.');
+      return;
+    }
+    if (!purchaseYearIsValid || numericPurchaseYear === null) {
+      toast.error('Enter a year between 2000 and 2100 before printing this report.');
       return;
     }
 
     setPrintPreparing(true);
     try {
-      let purchaseGroups = purchaseData?.groups ?? [];
-      let purchaseCursor = purchaseData?.page.nextCursor ?? null;
-      let purchaseHasMore = Boolean(purchaseData?.page.hasMore);
-      const purchaseTotalCount = purchaseData?.page.totalCount ?? purchaseGroups.length;
-      while (purchaseHasMore && purchaseCursor && numericPurchaseYear !== null) {
+      const firstPurchasePage = await getAnalyticsPurchasesPage({ year: numericPurchaseYear, limit: 100 });
+      let purchaseGroups = firstPurchasePage.groups;
+      let purchaseCursor = firstPurchasePage.page.nextCursor;
+      let purchaseHasMore = firstPurchasePage.page.hasMore;
+      const purchaseTotalCount = firstPurchasePage.page.totalCount;
+      while (purchaseHasMore && purchaseCursor) {
         const page = await getAnalyticsPurchasesPage({ year: numericPurchaseYear, limit: 100, cursor: purchaseCursor });
         purchaseGroups = [...purchaseGroups, ...page.groups];
         purchaseHasMore = page.page.hasMore;
@@ -473,13 +413,13 @@ export const Reports: React.FC = () => {
           ['Sales from completed orders', currency(totalSales)], ['Orders in selected period', totalOrders],
           ['Completed orders', completedOrders], ['Pending orders', pendingOrders],
           ['Current inventory value', currency(completeProductSummary?.totalInventoryValue ?? inventorySummary?.totalInventoryValue ?? 0)],
-          ['Products', completeProducts.length], ['Estimated procurement value at reference prices · ' + purchaseYear, currency(purchaseData?.totalReferenceValue ?? 0)],
+          ['Products', completeProducts.length], ['Estimated procurement value at reference prices · ' + purchaseYear, currency(firstPurchasePage.totalReferenceValue)],
           ['Products with sales forecast', completePolicyRows.length], ['Stock-history products', completeObservedRows.length],
         ],
         sections: [
           { title: 'Inventory evaluation', columns: ['Product', 'SKU', 'Category', 'Stock', 'Unit', 'Listed price', 'Stock value', 'Restock level', 'Status'], rows: completeProducts.map((product) => [product.name, product.sku, product.category, product.stock, product.unit, currency(product.price), currency(product.stock * product.price), product.threshold, product.stock <= product.threshold ? 'Low stock' : 'Healthy']) },
           { title: `Estimated annual procurement spending · ${purchaseYear}`, columns: ['Product', 'Material', 'Supplier', 'Received quantity', 'Current reference selling price', 'Estimated value at reference price', 'Receipts without reference price', 'Quantity without reference price'], rows: purchaseGroups.map((row) => [row.productName, row.materialType, row.supplier || '—', `${row.totalQuantity} ${row.unit}`, row.referenceSellingPrice === null ? '—' : currency(row.referenceSellingPrice), row.estimatedReferenceValue === null ? '—' : currency(row.estimatedReferenceValue), row.referenceSellingPrice === null ? row.transactionCount : 0, row.referenceSellingPrice === null ? `${row.totalQuantity} ${row.unit}` : `0 ${row.unit}`]) },
-          { title: 'Procurement estimate method and disclaimer', columns: ['Formula', 'Disclaimer'], rows: [[purchaseData?.estimateFormula ?? '', purchaseData?.estimateDisclaimer ?? '']] },
+          { title: 'Procurement estimate method and disclaimer', columns: ['Formula', 'Disclaimer'], rows: [[firstPurchasePage.estimateFormula, firstPurchasePage.estimateDisclaimer]] },
           { title: 'Next-month sales estimate and stock check', columns: ['Product', 'Category', 'Estimated quantity', 'Current stock', 'Restock level', 'Suggested restock', 'Months with sales', 'Stock check'], rows: completePolicyRows.map((row) => [row.name, row.category, `${row.forecastQuantity ?? '—'} ${row.unit}`, `${row.currentStock} ${row.unit}`, `${row.reorderPoint} ${row.unit}`, row.recommendedOrderQuantity === null ? '—' : `${row.recommendedOrderQuantity} ${row.unit}`, row.positiveMonths, STOCK_CHECK_LABELS[row.policyAssessment]]) },
           { title: 'Observed stock history', columns: ['Product', 'SKU', 'Unit', 'Tracking days', 'Average on hand', 'Days at/below level', 'Time at/below level', 'Out-of-stock days', 'Level changes', 'Restock-level periods'], rows: completeObservedRows.map((row) => [row.name, row.sku, row.unit, row.trackingDays, row.timeWeightedAverageOnHand ?? '—', row.daysAtOrBelowReorderPoint, row.percentTimeAtOrBelowReorderPoint === null ? '—' : `${row.percentTimeAtOrBelowReorderPoint}%`, row.outOfStockDays, row.reorderPointChanges, (row.policyPeriods ?? []).map((period) => `${period.reorderPoint}: ${formatDate(period.startedAt)}–${period.endedAt ? formatDate(period.endedAt) : 'Current'}`).join('; ') || 'No tracked periods']) },
         ],
@@ -586,7 +526,7 @@ export const Reports: React.FC = () => {
             <span><strong>Period:</strong> {reportPeriodLabel}</span>
             <span><strong>Generated:</strong> {generatedAt}</span>
           </div>
-          <p className="mt-2 text-[10px] text-slate-600">Sales charts use delivery dates; the current month is month-to-date. Spending uses recorded receipt costs.</p>
+          <p className="mt-2 text-[10px] text-slate-600">Sales use delivery dates; the current month is month-to-date. Annual procurement is estimated at current reference selling prices, not recorded acquisition costs.</p>
         </div>
         {/* Header — title + generated-at + Daily Cash button */}
         <div className="report-screen-only flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -701,6 +641,19 @@ export const Reports: React.FC = () => {
                   <option value="spending">Spending Report</option>
                 </select>
               </div>
+              <label htmlFor="report-purchase-year" className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                <span>Annual purchase year:</span>
+                <input
+                  id="report-purchase-year"
+                  aria-label="Annual purchase year"
+                  type="number"
+                  min="2000"
+                  max="2100"
+                  value={purchaseYear}
+                  onChange={(event) => setPurchaseYear(event.target.value)}
+                  className="input w-28"
+                />
+              </label>
 
               {/* Action Buttons */}
               {canExportReports ? (
@@ -855,13 +808,6 @@ export const Reports: React.FC = () => {
             </div>
           </div>
         </section>
-
-        <section className="space-y-4 rounded-[28px] border border-[#f1f5f9] bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-900">Estimated Annual Procurement Spending</h2><p className="text-xs text-slate-500">Estimate based on current reference selling prices; not actual procurement spending.</p></div><label className="report-screen-only text-xs font-semibold text-slate-600">Year <input className="input ml-2 w-28" type="number" min="2000" max="2100" value={purchaseYear} onChange={e => setPurchaseYear(e.target.value)}/></label><span className="report-print-only text-xs font-semibold text-slate-700">Reporting year: {purchaseYear}</span></div>
-          {purchaseLoading ? <p className="py-6 text-sm text-slate-500">Loading procurement estimate…</p> : purchaseError ? <p role="alert" className="py-6 text-sm text-rose-700">{purchaseError}</p> : purchaseData ? <><p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">{purchaseData.estimateFormula} {purchaseData.estimateDisclaimer}</p><div className="grid gap-3 sm:grid-cols-3"><div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs uppercase text-slate-500">Estimated value at reference prices · {purchaseYear}</p><p className="mt-1 text-xl font-black text-slate-900">{formatCurrency(purchaseData.totalReferenceValue)}</p></div><div className="rounded-2xl bg-emerald-50 p-4"><p className="text-xs uppercase text-emerald-700">Receipts with reference price</p><p className="mt-1 text-xl font-black text-emerald-900">{purchaseData.referencePricedReceiptCount}</p></div><div className="rounded-2xl bg-amber-50 p-4"><p className="text-xs uppercase text-amber-700">Receipts missing reference price</p><p className="mt-1 text-xl font-black text-amber-900">{purchaseData.referenceUnpricedReceiptCount}</p></div></div><div ref={purchaseScrollerRef} className="report-infinite-scroll mt-4 max-h-[28rem] overflow-auto rounded-xl border border-slate-100"><div className="min-w-[1200px]"><table className="w-full text-left"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Product</th><th className="px-4 py-3">Material</th><th className="px-4 py-3">Supplier</th><th className="px-4 py-3 text-right">Receipts with reference price</th><th className="px-4 py-3 text-right">Receipts missing reference price</th><th className="px-4 py-3 text-right">Received quantity</th><th className="px-4 py-3 text-right">Current reference selling price</th><th className="px-4 py-3 text-right">Estimated value at reference price</th><th className="px-4 py-3 text-right">Quantity without reference price</th></tr></thead><tbody className="divide-y divide-slate-100">{purchaseData.groups.map(row=><tr key={`${row.productId}-${row.supplier}`}><td className="px-4 py-3 text-sm font-semibold">{row.productName}<span className="block text-xs font-normal text-slate-500">Code: {row.sku}</span></td><td className="px-4 py-3 text-sm capitalize">{row.materialType}</td><td className="px-4 py-3 text-sm">{row.supplier || '—'}</td><td className="px-4 py-3 text-right text-sm">{row.referenceSellingPrice === null ? 0 : row.transactionCount}</td><td className="px-4 py-3 text-right text-sm">{row.referenceSellingPrice === null ? row.transactionCount : 0}</td><td className="px-4 py-3 text-right text-sm">{row.totalQuantity} {row.unit}</td><td className="px-4 py-3 text-right text-sm">{row.referenceSellingPrice === null ? '—' : formatCurrency(row.referenceSellingPrice)}</td><td className="px-4 py-3 text-right text-sm font-semibold">{row.estimatedReferenceValue === null ? '—' : formatCurrency(row.estimatedReferenceValue)}</td><td className="px-4 py-3 text-right text-sm">{row.referenceSellingPrice === null ? row.totalQuantity : 0} {row.unit}</td></tr>)}{purchaseData.groups.length===0&&<tr><td colSpan={9} className="p-6 text-center text-sm text-slate-500">No purchase receipts recorded for this year.</td></tr>}</tbody></table></div>{purchaseData.page.hasMore && <div ref={purchaseSentinelRef} role="status" className="py-3 text-center text-xs text-slate-400">Scroll inside this table to load more purchase groups…</div>}{purchaseLoadingMore && <p role="status" className="py-2 text-center text-xs text-slate-400">Loading more purchase groups…</p>}{purchaseLoadMoreError && <div role="alert" className="p-3 text-center text-sm text-rose-700"><p>{purchaseLoadMoreError}</p><button type="button" onClick={() => void loadMorePurchaseGroups()} className="mt-2 font-semibold text-indigo-600">Retry</button></div>}{purchaseData.page.hasMore && typeof IntersectionObserver === 'undefined' && <div className="py-3 text-center"><button type="button" onClick={() => void loadMorePurchaseGroups()} disabled={purchaseLoadingMore} className="text-sm font-semibold text-indigo-600 disabled:opacity-50">{purchaseLoadingMore ? 'Loading…' : 'Load more purchase groups'}</button></div>}</div></> : null}
-        </section>
-        {purchaseData && <p className="px-1 text-xs text-slate-500">Showing {purchaseData.groups.length} of {purchaseData.page.totalCount} purchase groups.</p>}
-
 
         <section className="space-y-4 rounded-[28px] border border-violet-100 bg-violet-50/30 p-5 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-900">Current Stock Check</h2><p className="max-w-3xl text-xs text-slate-600">Compares current stock with its restock level and estimated sales for next month. This is a current snapshot, not a review of past settings.</p></div><div className="flex flex-wrap gap-2"><button onClick={() => void handleForecastExport('pdf')} className="btn-secondary text-xs">Download PDF</button><button onClick={() => void handleForecastExport('xlsx')} className="btn-secondary text-xs">Download XLSX</button><button onClick={() => void handleForecastExport('csv')} className="btn-secondary text-xs">Download CSV</button></div></div>
