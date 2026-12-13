@@ -29,7 +29,7 @@ type ProductFormData = {
   price: string;
   costPrice: string;
   threshold: string;
-  status: Product['status'] | '';
+  status: Product['status'];
   description: string;
 };
 
@@ -43,7 +43,7 @@ const emptyProductForm: ProductFormData = {
   price: '',
   costPrice: '',
   threshold: '',
-  status: '',
+  status: 'active',
   description: '',
 };
 
@@ -65,7 +65,7 @@ function toProductFormData(product: Product): ProductFormData {
 
 function toProductPayload(form: ProductFormData, includeCostPrice: boolean): Omit<Product, 'id'> {
   const numericValues = [form.stock, form.price, form.threshold, ...(includeCostPrice ? [form.costPrice] : [])];
-  if (!form.name.trim() || !form.sku.trim() || !form.category || !form.unit.trim() || !form.status ||
+  if (!form.name.trim() || !form.sku.trim() || !form.category || !form.unit.trim() ||
       (!form.unitKind && !getStandardForecastUnitKind(form.unit)) ||
       numericValues.some((value) => value.trim() === '' || !Number.isFinite(Number(value)) || Number(value) < 0)) {
     throw new Error('Complete all required product fields with valid values.');
@@ -764,21 +764,6 @@ export const Inventory: React.FC = () => {
                       step="any"
                       required
                     />
-                  </div>
-                  
-                  <div className="col-span-2">
-                    <label className="label">Status</label>
-                    <select
-                      name="status"
-                      value={formData.status}
-                      onChange={(e) => setFormData((current) => ({ ...current, status: e.target.value as ProductFormData['status'] }))}
-                      className="input"
-                      required
-                    >
-                      <option value="">Select status</option>
-                      <option value="active">Active</option>
-                      <option value="discontinued">Discontinued</option>
-                    </select>
                   </div>
                   
                   <div className="col-span-2">
